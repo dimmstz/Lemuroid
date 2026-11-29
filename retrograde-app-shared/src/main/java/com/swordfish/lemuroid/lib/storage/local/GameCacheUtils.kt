@@ -67,11 +67,20 @@ object GameCacheUtils {
 
         val existingCacheDir =
             candidates.firstOrNull { directory ->
-                preferredFileNames.any { File(directory, it).exists() }
+                preferredFileNames.any { fileName ->
+                    val cachedFile = File(directory, fileName)
+                    cachedFile.exists() &&
+                        (requiredSpace <= 0L ||
+                            cachedFile.length() == requiredSpace ||
+                            directory.usableSpace >= requiredSpace)
+                }
             }
         if (existingCacheDir != null) return existingCacheDir
 
-        return candidates.maxByOrNull { it.usableSpace }
+        val directoriesWithEnoughSpace =
+            candidates.filter { it.usableSpace >= requiredSpace }
+        return (directoriesWithEnoughSpace.ifEmpty { candidates })
+            .maxByOrNull { it.usableSpace }
             ?: File(context.cacheDir, gamesCachePath).apply { mkdirs() }
     }
 
