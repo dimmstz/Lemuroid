@@ -223,9 +223,15 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         game: Game,
         originalDocument: DocumentFile,
     ): File {
-        val cacheFile = GameCacheUtils.getCacheFileForGame(SAF_CACHE_SUBFOLDER, context, game)
-
         val expectedSize = originalDocument.length()
+        val cacheFile =
+            GameCacheUtils.getCacheFileForGame(
+                SAF_CACHE_SUBFOLDER,
+                context,
+                game,
+                requiredSpace = expectedSize,
+            )
+
         if (cacheFile.exists()) {
             if (expectedSize <= 0L || cacheFile.length() == expectedSize) {
                 Timber.i("Using validated cached ROM: %s (%d bytes)", cacheFile.name, cacheFile.length())
