@@ -58,7 +58,7 @@ object GameCacheUtils {
                 listOf(context.cacheDir) +
                     context.externalCacheDirs.filterNotNull() +
                     context.getExternalFilesDirs("rom-cache").filterNotNull()
-            ).distinctBy { it.absoluteFile.normalize().path }
+            ).distinctBy { it.absolutePath }
 
         val candidates =
             roots.map { root ->
