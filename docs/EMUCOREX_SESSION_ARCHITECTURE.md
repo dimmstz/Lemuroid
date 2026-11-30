@@ -64,6 +64,29 @@ Detect Adreno/Mali from actual Android GPU/driver capabilities, with a safe unkn
 - [ ] Test Adreno and Mali devices; profile thermals, memory, and frame pacing.
 - [ ] Produce and install-test APK/AAB before creating a tag or release.
 
+
+## Confirmed launch-routing boundary (second audit)
+
+The game launch path has now been traced beyond the activity entry point:
+
+- `GameLauncher.launchGameAsync()` resolves the `GameSystem`, asks `CoresSelection.getCoreConfigForSystem()` for a `SystemCoreConfig`, starts the game task handler, and calls `BaseGameActivity.launchGame()`.
+- `BaseGameActivity.launchGame()` chooses only `GameActivity` or `TVGameActivity` based on the Leanback flag, then passes the game and Libretro-oriented `SystemCoreConfig` in the intent. There is no backend discriminator today.
+- Both mobile and TV activities inherit the same Libretro-only `BaseGameActivity`; the current PS2 route is therefore coupled to the Libretro screen even before `GameLoader` executes.
+- The Android manifest places the mobile/TV game activities and `GameService` in the dedicated `:game` process. A native EmuCoreX session should preserve deliberate process isolation, but its service/activity ownership and termination contract must be designed together.
+- `ExternalGameLauncherActivity` does not independently select a renderer. It looks up the game and delegates to the same `GameLauncher`, so backend selection belongs in the shared launch decision and must cover both normal library launches and external shortcuts.
+- `RomFiles.Virtual.Entry` carries both `filePath` and an open `ParcelFileDescriptor`. The storage interface already exposes the distinction between standard and virtual files, but it does not guarantee that a path string can be reopened by native PCSX2. The native adapter must either consume/duplicate the descriptor safely or use a tested seekable-path strategy; closing the descriptor too early would invalidate the game session.
+
+### Minimal routing design recommended by the audit
+
+1. Add a PS2-specific backend preference/model independent of `CoreID` and `SystemCoreConfig` (e.g. ARMSX2 vs EmuCoreX). Do not overload the Libretro enum or core-selection database with a non-Libretro library.
+2. Resolve that choice inside `GameLauncher` before `BaseGameActivity.launchGame()`. Keep the existing ARMSX2 launch call byte-for-byte behaviorally equivalent when ARMSX2 is selected.
+3. For EmuCoreX, launch a dedicated mobile/TV native-session activity (or a single native-session activity with Leanback-aware UI) in the existing game process. It must not instantiate `BaseGameScreenViewModel`, `GameViewModelRetroGameView`, `GameLoader`, or `GLRetroView`.
+4. Share only backend-neutral services: game metadata, BIOS inventory where format-compatible, storage provider resolution, controller discovery, and game-session reporting. Define a separate native session contract for surface, lifecycle, input, audio, errors, and termination.
+5. Keep external shortcut launches routed through `GameLauncher` so they obey the same selected backend and process lock.
+6. Add explicit result handling for success, user exit, and native failure, preserving the existing `GameLaunchTaskHandler` bookkeeping. Do not silently retry with ARMSX2.
+
+This is an architectural recommendation, not implemented code. It deliberately avoids changing the current ARMSX2 or non-PS2 behavior before the standalone EmuCoreX native build is reproducible.
+
 ## Current status
 
 No app-side runtime code has been added. The app-side loader/session blockers above are confirmed from the current source. The native validation workflow exists in LemuroidCores but has not yet run. This document is an integration contract to prevent routing a non-Libretro engine through the existing Libretro-only lifecycle.
