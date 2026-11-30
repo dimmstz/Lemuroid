@@ -45,6 +45,29 @@ Do not add EmuCoreX to CoreID as if it were a Libretro shared library. Introduce
 
 The audited EmuCoreX runtime owns a VM thread and exposes operations for initialization, data-root configuration, native surface attachment, VM start/stop, pause/resume, disc change, save states, memory cards, pad input, and performance metrics. The Lemuroid adapter should wrap those operations behind a project-owned JNI API; it must not import EmuCoreX's Compose screens, Firebase services, app package, or unrelated application features.
 
+
+## EmuCoreX native launch and SAF audit (pinned upstream commit)
+
+A second pass inspected the actual Kotlin/JNI bridge and PCSX2 boot-parameter construction at upstream commit `8baf362906ffb2df2e3a336b71a78ba449dc5c2f`:
+
+- The emulation runtime is `app/src/main/cpp/ARM_ANDROID/src/runtime/android_runtime.cpp` plus `upstream_vm_bridge.cpp`; it is separate from `native-ui/android/.../ps2_jni.cpp`, which implements the BIOS-shell UI renderer. Do not mistake the shell's JNI library for the PS2 emulation engine.
+- The actual Kotlin facade is `EmulatorBridge`, which serializes runtime calls on a single-thread dispatcher and calls `NativeApp.runVMThread(path)` for ordinary disc images, `bootElf(path)` for ELF, and `bootIrx(path)` for IRX. It also owns ordered surface create/change/destroy events, pause/resume/shutdown, input reset, and prepared-launch handle cleanup.
+- Native `AndroidRuntime::StartVm(std::string path, ...)` stores a path string. `CreateBootParameters()` assigns that string to `VMBootParameters.filename` and selects `CDVD_SourceType::Iso` for ordinary disc images. No file-descriptor parameter is exposed by this runtime API.
+- Upstream `DocumentPathResolver.prepareGameLaunchPath()` first tries a readable local path (including resolving some Android document IDs to actual filesystem paths). When it cannot resolve one, it returns the original `content://` URI. The inspected C++ boot-parameter code contains no explicit `content://` handling, so a URI fallback is not proven to be bootable.
+- Upstream's metadata helper has a `PreparedMetadataPath` with an optional `ParcelFileDescriptor`, but that is for metadata lookup, not the actual VM launch. It must not be cited as evidence that game boot supports SAF descriptors.
+
+### Direct-load decision
+
+- For ordinary filesystem files that Lemuroid can resolve to a real readable path, EmuCoreX can receive that path without copying the ISO. This is the preferred first implementation and matches the no-import/no-cache-copy requirement.
+- For SAF providers that expose only a content URI and an open descriptor, direct launch remains unimplemented in the audited upstream API. A viable adapter to prototype is to duplicate the descriptor in the game process, keep it alive for the entire VM/disc session, and pass a `/proc/self/fd/<duplicated-fd>` path to PCSX2. This is only a candidate: it must be validated against Android procfs/SELinux behavior, seekability, PCSX2 ISO random access, multi-disc changes, and descriptor lifetime before being enabled.
+- If the descriptor adapter fails for a provider, fail clearly or ask the user to choose a genuinely supported source. Do not silently copy multi-gigabyte games into the app cache. Do not close the duplicated descriptor until native shutdown or successful disc replacement.
+
+### Additional integration safeguards
+
+- Use the upstream `EmulatorBridge` ordering model as a reference, but implement a Lemuroid-owned, smaller facade rather than importing the EmuCoreX application module and its unrelated Compose/network/storage features.
+- Keep surface generations monotonic so stale surface callbacks cannot replace a newer surface. Shutdown must finish before the native window and retained file descriptors are released.
+- Treat the upstream native bridge and its Kotlin facade as a versioned adapter boundary. Pin the upstream commit and re-audit JNI signatures whenever that pin changes.
+
 ## Hardware policy
 
 - Leve: native resolution, conservative renderer settings, low optional effects, bounded worker threads.
