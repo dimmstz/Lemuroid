@@ -26,6 +26,7 @@ object NativeApp {
     @JvmStatic external fun onNativeSurfaceDestroyed(generation: Long)
 
     @JvmStatic external fun setPadButton(padIndex: Int, index: Int, range: Int, pressed: Boolean)
+    @JvmStatic external fun onHostKeyEvent(keyCode: Int, pressed: Boolean)
     @JvmStatic external fun resetKeyStatus()
     @JvmStatic external fun pause()
     @JvmStatic external fun resume()
