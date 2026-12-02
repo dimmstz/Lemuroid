@@ -19,6 +19,7 @@ import javax.net.ssl.X509TrustManager
 object EmuCoreXRuntime {
     private const val DATA_DIRECTORY = "emucorex"
     private const val RESOURCE_ASSET_ROOT = "resources"
+    private const val UPSTREAM_REVISION = "8baf362906ffb2df2e3a336b71a78ba449dc5c2f"
 
     @Volatile
     private var initialized = false
@@ -27,17 +28,26 @@ object EmuCoreXRuntime {
         val libraryDir = File(context.applicationInfo.nativeLibraryDir)
         return libraryDir.resolve("liblibrashader_capi.so").isFile &&
             libraryDir.resolve("libc++_shared.so").isFile &&
-            libraryDir.resolve(selectedCoreLibrary()).isFile
+            libraryDir.resolve(selectedCoreLibrary()).isFile &&
+            context.assets.list(RESOURCE_ASSET_ROOT).orEmpty().isNotEmpty()
     }
 
     @Synchronized
-    fun initialize(context: Context) {
+    fun initialize(
+        context: Context,
+        systemDirectory: File? = null,
+    ) {
         if (initialized) return
         loadLibraries()
         val appContext = context.applicationContext
         val dataRoot = File(appContext.filesDir, DATA_DIRECTORY)
         ensureDataDirectories(dataRoot)
-        copyAssetTree(appContext, RESOURCE_ASSET_ROOT, File(dataRoot, RESOURCE_ASSET_ROOT))
+        val assetVersion = File(dataRoot, ".emucorex-assets-version")
+        if (!assetVersion.isFile || assetVersion.readText() != UPSTREAM_REVISION) {
+            copyAssetTree(appContext, RESOURCE_ASSET_ROOT, File(dataRoot, RESOURCE_ASSET_ROOT))
+            assetVersion.writeText(UPSTREAM_REVISION)
+        }
+        systemDirectory?.let { copyBiosFiles(File(it, "pcsx2/bios"), File(dataRoot, "bios")) }
         val caBundle = File(dataRoot, "cacert.pem")
         writeSystemCaBundle(caBundle)
         NativeApp.setNativeCrashLogFilePath(File(dataRoot, "emucorex-crash.log").absolutePath)
@@ -62,12 +72,28 @@ object EmuCoreXRuntime {
     }
 
     private fun ensureDataDirectories(root: File) {
-        listOf("cache", "resources", "inis", "sstates", "memcards", "bios").forEach { child ->
+        listOf("cache", "cache/achievement_images", "resources", "inis", "sstates", "memcards", "bios").forEach { child ->
             val directory = File(root, child)
             check(directory.isDirectory || directory.mkdirs()) {
                 "Unable to create EmuCoreX data directory: ${directory.absolutePath}"
             }
         }
+    }
+
+    private fun copyBiosFiles(source: File, destination: File) {
+        if (!source.isDirectory) return
+        source.walkTopDown()
+            .filter { it.isFile }
+            .forEach { sourceFile ->
+                val relativePath = sourceFile.relativeTo(source).path
+                val targetFile = File(destination, relativePath)
+                if (!targetFile.isFile || targetFile.length() != sourceFile.length()) {
+                    targetFile.parentFile?.mkdirs()
+                    sourceFile.inputStream().use { input ->
+                        targetFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+            }
     }
 
     private fun copyAssetTree(context: Context, assetPath: String, target: File) {
