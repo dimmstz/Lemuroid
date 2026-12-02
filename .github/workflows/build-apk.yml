@@ -16,6 +16,7 @@ on:
     branches:
       - master
       - integration/armsx2-lemuroid
+      - integration/lemuroidcores-dimm
     tags:
       - "v*"
   pull_request:
