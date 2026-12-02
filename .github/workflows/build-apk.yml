@@ -16,12 +16,14 @@ on:
     branches:
       - master
       - integration/armsx2-lemuroid
+      - dimm/emucorex
     tags:
       - "v*"
   pull_request:
     branches:
       - master
       - integration/armsx2-lemuroid
+      - dimm/emucorex
 
 permissions:
   contents: read
