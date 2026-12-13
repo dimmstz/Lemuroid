@@ -90,10 +90,17 @@ jobs:
             SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           fi
           test -x "$SDKMANAGER"
-          # Feed a finite set of answers. `yes` can receive SIGPIPE after the
-          # SDK manager accepts the final license, which fails this pipe under
-          # `set -o pipefail` even though acceptance completed.
-          printf 'y\n%.0s' {1..100} | "$SDKMANAGER" --licenses
+          # sdkmanager exits after accepting the final license, so the
+          # answering process may receive SIGPIPE. Keep pipefail enabled for
+          # the rest of the script, but validate sdkmanager's status explicitly.
+          set +e
+          yes | "$SDKMANAGER" --licenses
+          license_status=${PIPESTATUS[1]}
+          set -e
+          if [[ "$license_status" -ne 0 ]]; then
+            echo "::error::Android SDK license acceptance failed (sdkmanager exit code: $license_status)"
+            exit "$license_status"
+          fi
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;34.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
 
       - name: Verify PS2 core submodule
