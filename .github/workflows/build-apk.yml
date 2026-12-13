@@ -103,6 +103,53 @@ jobs:
           fi
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;34.0.0" "cmake;3.22.1" "ndk;27.2.12479018"
 
+      - name: Checkout pinned EmuCoreX native engine
+        uses: actions/checkout@v4
+        with:
+          repository: sashkinbro/EmuCoreX
+          ref: 8baf362906ffb2df2e3a336b71a78ba449dc5c2f
+          path: emucorex-source
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Prepare EmuCoreX native toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Build pinned EmuCoreX engine and stage native runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp
+          test -f emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
+          chmod +x emucorex-source/gradlew
+          (
+            cd emucorex-source
+            ./gradlew --no-daemon --stacktrace --build-cache :app:assembleDebug
+          )
+          ENGINE_APK="$(find emucorex-source/app/build/outputs/apk -type f -name '*.apk' -print -quit)"
+          test -s "$ENGINE_APK"
+          mkdir -p emucorex-apk
+          unzip -q "$ENGINE_APK" -d emucorex-apk
+          ENGINE_LIBS="emucorex-apk/lib/arm64-v8a"
+          for library in libemucore_4k.so libemucore_16k.so librashader_capi.so libc++_shared.so; do
+            test -s "$ENGINE_LIBS/$library" || {
+              echo "::error::Pinned EmuCoreX build did not package required library: $library"
+              exit 1
+            }
+          done
+          test -s emucorex-apk/assets/resources/GameIndex.yaml
+          mkdir -p lemuroid-app/src/main/jniLibs/arm64-v8a
+          cp "$ENGINE_LIBS"/libemucore_4k.so lemuroid-app/src/main/jniLibs/arm64-v8a/
+          cp "$ENGINE_LIBS"/libemucore_16k.so lemuroid-app/src/main/jniLibs/arm64-v8a/
+          cp "$ENGINE_LIBS"/librashader_capi.so lemuroid-app/src/main/jniLibs/arm64-v8a/
+          cp "$ENGINE_LIBS"/libc++_shared.so lemuroid-app/src/main/jniLibs/arm64-v8a/
+          mkdir -p lemuroid-app/src/main/assets/resources
+          cp -a emucorex-apk/assets/resources/. lemuroid-app/src/main/assets/resources/
+          echo "Pinned EmuCoreX native libraries and PCSX2 resources staged for Lemuroid."
+          du -h lemuroid-app/src/main/jniLibs/arm64-v8a/*.so
+
       - name: Verify PS2 core submodule
         shell: bash
         run: |
