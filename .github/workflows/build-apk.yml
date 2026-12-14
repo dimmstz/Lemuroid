@@ -120,7 +120,9 @@ jobs:
           # The pinned upstream tree stores this directory as lowercase pcsx2.
           # Normalize Gradle's Windows-style uppercase references for Linux CI.
           sed -i 's/PCSX2/pcsx2/g' emucorex-source/app/build.gradle.kts
+          sed -i 's/PCSX2/pcsx2/g' emucorex-source/app/src/main/cpp/ARM_ANDROID/CMakeLists.txt
           grep -n 'pcsx2' emucorex-source/app/build.gradle.kts
+          grep -n 'pcsx2' emucorex-source/app/src/main/cpp/ARM_ANDROID/CMakeLists.txt
 
       - name: Cache EmuCoreX Gradle and Cargo outputs
         uses: actions/cache@v4
