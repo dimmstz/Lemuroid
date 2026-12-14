@@ -122,6 +122,36 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Restore pinned PCSX2 third-party source dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          # PCSX2 v2.8.0's Git tree does not contain several dependency
+          # directories consumed by EmuCoreX's Android CMake overlay. The
+          # exact EmuCoreX commit already checked out above vendors the
+          # dependency sources used by this integration. Merge only those
+          # missing dependency trees into the separately pinned upstream
+          # checkout; do not replace PCSX2 core sources or integrity pins.
+          VENDORED="emucorex-source/app/src/main/cpp/pcsx2/3rdparty"
+          UPSTREAM="emucorex-source/app/src/main/cpp/PCSX2/3rdparty"
+          dependencies=(zlib SDL3 libwebp zstd lz4 rapidyaml harfbuzz freetype plutosvg1)
+          for dependency in "${dependencies[@]}"; do
+            source="$VENDORED/$dependency"
+            destination="$UPSTREAM/$dependency"
+            if [[ ! -s "$source/CMakeLists.txt" ]]; then
+              echo "::error::Pinned EmuCoreX dependency is missing: $source/CMakeLists.txt"
+              exit 1
+            fi
+            mkdir -p "$destination"
+            cp -a "$source/." "$destination/"
+            test -s "$destination/CMakeLists.txt"
+            echo "Prepared PCSX2 dependency: $dependency"
+          done
+          for dependency in "${dependencies[@]}"; do
+            test -s "$UPSTREAM/$dependency/CMakeLists.txt"
+          done
+          echo "All Android CMake third-party source dependencies are present."
+  
       - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
