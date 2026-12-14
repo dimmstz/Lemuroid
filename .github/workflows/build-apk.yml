@@ -45,6 +45,7 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
     env:
       HAS_RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE != '' && secrets.RELEASE_KEYSTORE_PASSPHRASE != '' }}
+      ANDROID_HOME: /usr/local/lib/android/sdk
 
     steps:
       - name: Checkout repository and submodules
