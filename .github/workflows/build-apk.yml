@@ -156,12 +156,7 @@ jobs:
             echo "::error::EmuCoreX Gradle task discovery failed."
             exit 1
           fi
-          if ! grep -q 'buildEmucore16k' emucorex-gradle-tasks.txt; then
-            tail -n 160 emucorex-gradle-tasks.txt
-            echo "::error::Expected task buildEmucore16k was not registered by the pinned EmuCoreX Gradle project."
-            exit 1
-          fi
-          echo 'EmuCoreX source layout and Gradle task graph passed preflight.'
+          echo 'EmuCoreX Gradle configuration passed preflight. The actual native task is validated by the compile step.'
 
       - name: Compile EmuCoreX Kotlin and native cores without packaging APK
         shell: bash
