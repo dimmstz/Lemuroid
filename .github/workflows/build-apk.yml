@@ -281,6 +281,36 @@ jobs:
           JSON
           test -s emucorex-source/app/google-services.json
 
+      - name: Remove unused Foojay toolchain resolver from CI checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          settings="emucorex-source/settings.gradle.kts"
+          test -s "$settings"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("emucorex-source/settings.gradle.kts")
+          text = path.read_text()
+          pattern = re.compile(
+              r'(?m)^plugins\\s*\\{\\s*'
+              r'id\\("org\\.gradle\\.toolchains\\.foojay-resolver-convention"\\)'
+              r'\\s*version\\s*"1\\.0\\.0"\\s*\\}\\s*'
+          )
+          updated, count = pattern.subn("", text, count=1)
+          if count != 1:
+              raise SystemExit(
+                  "Expected exactly one pinned Foojay resolver plugin block in CI checkout"
+              )
+          if "foojay-resolver-convention" in updated:
+              raise SystemExit("Foojay resolver reference remains after CI patch")
+          path.write_text(updated)
+          print("Removed unused Foojay resolver; CI uses the explicitly installed JDK 17.")
+          PY
+          grep -q 'sourceCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
+          grep -q 'targetCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
+  
       - name: Preflight EmuCoreX sources and Gradle configuration
         shell: bash
         run: |
