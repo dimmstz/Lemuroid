@@ -113,16 +113,23 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Normalize EmuCoreX PCSX2 directory casing
+      - name: Checkout exact PCSX2 v2.8.0 upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: PCSX2/pcsx2
+          ref: c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42
+          path: emucorex-source/app/src/main/cpp/PCSX2
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
           set -euo pipefail
-          # The pinned upstream tree stores this directory as lowercase pcsx2.
-          # Normalize Gradle's Windows-style uppercase references for Linux CI.
-          sed -i 's/PCSX2/pcsx2/g' emucorex-source/app/build.gradle.kts
-          sed -i 's/PCSX2/pcsx2/g' emucorex-source/app/src/main/cpp/ARM_ANDROID/CMakeLists.txt
-          grep -n 'pcsx2' emucorex-source/app/build.gradle.kts
-          grep -n 'pcsx2' emucorex-source/app/src/main/cpp/ARM_ANDROID/CMakeLists.txt
+          test "$(git -C emucorex-source/app/src/main/cpp/PCSX2 rev-parse HEAD)" = "c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42"
+          test -s emucorex-source/app/src/main/cpp/PCSX2/pcsx2/Achievements.cpp
+          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
+          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip
 
       - name: Cache EmuCoreX Gradle and Cargo outputs
         uses: actions/cache@v4
@@ -189,8 +196,8 @@ jobs:
             "emucorex-source/app/build.gradle.kts"
             "emucorex-source/app/src/main/cpp/CMakeLists.txt"
             "emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp"
-            "emucorex-source/app/src/main/cpp/pcsx2/bin/resources/GameIndex.yaml"
-            "emucorex-source/app/src/main/cpp/pcsx2/bin/resources/patches.zip"
+            "emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml"
+            "emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip"
           )
           for required_file in "${required_files[@]}"; do
             if [[ ! -s "$required_file" ]]; then
@@ -247,7 +254,7 @@ jobs:
           cp "$LIB_16K" lemuroid-app/src/main/jniLibs/arm64-v8a/
           cp "$RASHADER" lemuroid-app/src/main/jniLibs/arm64-v8a/
           mkdir -p lemuroid-app/src/main/assets/resources
-          cp -a emucorex-source/app/src/main/cpp/pcsx2/bin/resources/. lemuroid-app/src/main/assets/resources/
+          cp -a emucorex-source/app/src/main/cpp/PCSX2/bin/resources/. lemuroid-app/src/main/assets/resources/
           test -s lemuroid-app/src/main/assets/resources/GameIndex.yaml
           test -s lemuroid-app/src/main/assets/resources/patches.zip
           echo 'Verified EmuCoreX 4K/16K cores and shader library staged without building an upstream APK.'
