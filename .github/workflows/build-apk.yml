@@ -157,7 +157,7 @@ jobs:
           for required_file in "${required_files[@]}"; do
             if [[ ! -s "$required_file" ]]; then
               echo "::error::Required EmuCoreX input is missing or empty: $required_file"
-              find emucorex-source/app/src/main/cpp -maxdepth 5 -type f \\( -iname 'GameIndex.yaml' -o -iname 'patches.zip' -o -name 'CMakeLists.txt' \\) -print | sort
+              find emucorex-source/app/src/main/cpp -maxdepth 5 -type f -print | grep -Ei 'GameIndex[.]yaml|patches[.]zip|CMakeLists[.]txt' | sort || true
               exit 1
             fi
           done
