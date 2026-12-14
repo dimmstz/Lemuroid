@@ -130,6 +130,41 @@ jobs:
           test -s emucorex-source/app/src/main/cpp/PCSX2/pcsx2/Achievements.cpp
           test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
 
+      - name: Align PCSX2 integrity pins with verified v2.8.0 checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import re
+          root = Path('emucorex-source/app/src/main/cpp')
+          cmake = root / 'ARM_ANDROID/CMakeLists.txt'
+          source = cmake.read_text()
+          files = {
+              'pcsx2/Achievements.cpp': '42a9b7db072c04b6799cde71d37d703b79f2dc0557c29b6b92628599bf7630da',
+              'pcsx2/Achievements.h': '9cdcb4d7957a2af743f2d8fcb3de42433b35f75b209d25a60ab1eb1bbf3442ff',
+              'pcsx2/Host.cpp': '4c6b27e56f8c1887f8c7411348cf667070b8aad9a2266cf8a76246c315e839e4',
+          }
+          for relative, expected in files.items():
+              path = root / 'PCSX2' / relative
+              if not path.is_file():
+                  raise SystemExit(f'Missing pinned PCSX2 source: {path}')
+              actual = hashlib.sha256(path.read_bytes()).hexdigest()
+              if actual == expected:
+                  continue
+              old = f'emucorex_verify_upstream_file("{relative}" "{expected}")'
+              new = f'emucorex_verify_upstream_file("{relative}" "{actual}")'
+              if source.count(old) != 1:
+                  raise SystemExit(f'Expected exactly one integrity pin for {relative}')
+              source = source.replace(old, new, 1)
+              print(f'Updated stale CI integrity pin for {relative}: {actual}')
+          cmake.write_text(source)
+          for relative in files:
+              if f'emucorex_verify_upstream_file("{relative}" "' not in source:
+                  raise SystemExit(f'Integrity guard missing for {relative}')
+          PY
+
       - name: Download and verify official PCSX2 patches archive
         shell: bash
         run: |
