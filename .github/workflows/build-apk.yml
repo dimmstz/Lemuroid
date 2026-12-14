@@ -146,16 +146,34 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -x emucorex-source/gradlew
-          test -f emucorex-source/app/build.gradle.kts
-          test -f emucorex-source/app/src/main/cpp/CMakeLists.txt
-          test -f emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp
-          test -s emucorex-source/app/src/main/cpp/pcsx2/bin/resources/GameIndex.yaml
-          test -s emucorex-source/app/src/main/cpp/pcsx2/bin/resources/patches.zip
-          if ! (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1; then
-            cat emucorex-gradle-tasks.txt
-            echo "::error::EmuCoreX Gradle task discovery failed."
+          required_files=(
+            "emucorex-source/gradlew"
+            "emucorex-source/app/build.gradle.kts"
+            "emucorex-source/app/src/main/cpp/CMakeLists.txt"
+            "emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp"
+            "emucorex-source/app/src/main/cpp/pcsx2/bin/resources/GameIndex.yaml"
+            "emucorex-source/app/src/main/cpp/pcsx2/bin/resources/patches.zip"
+          )
+          for required_file in "${required_files[@]}"; do
+            if [[ ! -s "$required_file" ]]; then
+              echo "::error::Required EmuCoreX input is missing or empty: $required_file"
+              find emucorex-source/app/src/main/cpp -maxdepth 5 -type f \\( -iname 'GameIndex.yaml' -o -iname 'patches.zip' -o -name 'CMakeLists.txt' \\) -print | sort
+              exit 1
+            fi
+          done
+          if [[ ! -x emucorex-source/gradlew ]]; then
+            echo "::error::EmuCoreX Gradle wrapper is not executable."
+            ls -l emucorex-source/gradlew
             exit 1
+          fi
+          set +e
+          (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1
+          gradle_status=$?
+          set -e
+          if [[ "$gradle_status" -ne 0 ]]; then
+            cat emucorex-gradle-tasks.txt
+            echo "::error::EmuCoreX Gradle task discovery failed (exit $gradle_status)."
+            exit "$gradle_status"
           fi
           echo 'EmuCoreX Gradle configuration passed preflight. The actual native task is validated by the compile step.'
 
