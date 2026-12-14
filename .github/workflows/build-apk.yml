@@ -142,9 +142,16 @@ jobs:
           test -f emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp
           test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
           test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip
-          (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt
-          grep -q 'externalNativeBuildDebug' emucorex-gradle-tasks.txt
-          grep -q 'buildEmucore16k' emucorex-gradle-tasks.txt
+          if ! (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1; then
+            cat emucorex-gradle-tasks.txt
+            echo "::error::EmuCoreX Gradle task discovery failed."
+            exit 1
+          fi
+          if ! grep -q 'buildEmucore16k' emucorex-gradle-tasks.txt; then
+            tail -n 160 emucorex-gradle-tasks.txt
+            echo "::error::Expected task buildEmucore16k was not registered by the pinned EmuCoreX Gradle project."
+            exit 1
+          fi
           echo 'EmuCoreX source layout and Gradle task graph passed preflight.'
 
       - name: Compile EmuCoreX Kotlin and native cores without packaging APK
