@@ -141,8 +141,23 @@ jobs:
           # EmuCoreX pins the previous official archive digest. The upstream
           # latest release is verified above against GitHub's published asset
           # digest, then its digest is updated only in this ephemeral CI checkout.
-          sed -i 's/^val bundledPatchesSha256 = .*/val bundledPatchesSha256 = "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459"/' emucorex-source/app/build.gradle.kts
-          grep -q 'bb21a32a32d6d817252e28217647db536a85894ada3db779139c7283a4b459' emucorex-source/app/build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("emucorex-source/app/build.gradle.kts")
+          source = path.read_text()
+          digest = "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459"
+          updated, count = re.subn(
+              r'(?m)^(\s*val bundledPatchesSha256\s*=\s*")[^"]+(")',
+              lambda match: match.group(1) + digest + match.group(2),
+              source,
+          )
+          if count != 1:
+              raise SystemExit(f"Expected one patches digest declaration; found {count}")
+          path.write_text(updated)
+          if digest not in path.read_text():
+              raise SystemExit("Updated patches digest was not persisted")
+          PY
           test -s "$PATCHES"
 
       - name: Cache EmuCoreX Gradle and Cargo outputs
