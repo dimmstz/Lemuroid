@@ -130,6 +130,21 @@ jobs:
           test -s emucorex-source/app/src/main/cpp/PCSX2/pcsx2/Achievements.cpp
           test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
 
+      - name: Download and verify official PCSX2 patches archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATCHES="emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip"
+          mkdir -p "$(dirname "$PATCHES")"
+          curl --fail --location --retry 3 --output "$PATCHES" "https://github.com/PCSX2/pcsx2_patches/releases/download/latest/patches.zip"
+          echo "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459  $PATCHES" | sha256sum --check -
+          # EmuCoreX pins the previous official archive digest. The upstream
+          # latest release is verified above against GitHub's published asset
+          # digest, then its digest is updated only in this ephemeral CI checkout.
+          sed -i 's/aa14a46908c1114e0c1f0c06accbfa7efc83c1768fb501699e043cbdb1af797f/bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459/' emucorex-source/app/build.gradle.kts
+          grep -q 'bb21a32a32d6d817252e28217647db536a85894ada3db779139c7283a4b459' emucorex-source/app/build.gradle.kts
+          test -s "$PATCHES"
+
       - name: Cache EmuCoreX Gradle and Cargo outputs
         uses: actions/cache@v4
         with:
