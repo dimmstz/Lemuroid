@@ -1,0 +1,74 @@
+name: Monitor dimm-emucorex builds
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Build APK"]
+    types: [completed]
+    branches: [dimm/emucorex]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: monitor-dimm-emucorex
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect latest dimm/emucorex build
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = "dimm/emucorex";
+            const runs = await github.rest.actions.listWorkflowRunsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch,
+              per_page: 20
+            });
+            const relevant = runs.data.workflow_runs
+              .filter(r => r.name !== "Monitor dimm-emucorex builds")
+              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            const run = relevant[0];
+            if (!run) {
+              await core.summary.addHeading("EmuCoreX build monitor")
+                .addRaw("No workflow run found for branch " + branch + ".")
+                .write();
+              return;
+            }
+
+            let lines = [
+              "# EmuCoreX build monitor",
+              "",
+              "- Branch: `" + branch + "`",
+              "- Run: [#" + run.run_number + "](" + run.html_url + ")",
+              "- Commit: `" + run.head_sha + "`",
+              "- Status: **" + run.status + "**",
+              "- Conclusion: **" + (run.conclusion || "pending") + "**",
+              ""
+            ];
+
+            if (run.status === "completed" && run.conclusion !== "success") {
+              const jobs = await github.rest.actions.listJobsForWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: run.id,
+                per_page: 100
+              });
+              lines.push("## Failed jobs and steps");
+              for (const job of jobs.data.jobs.filter(j => j.conclusion === "failure")) {
+                lines.push("- **" + job.name + "**");
+                for (const step of (job.steps || []).filter(s => s.conclusion === "failure")) {
+                  lines.push("  - Failed step: " + step.name);
+                }
+              }
+              lines.push("", "> This monitor reports failures; it does not modify source code or claim a fix.");
+            }
+
+            await core.summary.addRaw(lines.join("\n")).write();
