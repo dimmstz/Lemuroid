@@ -112,6 +112,15 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Normalize EmuCoreX PCSX2 directory casing
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The pinned upstream tree stores this directory as lowercase pcsx2.
+          # Normalize Gradle's Windows-style uppercase references for Linux CI.
+          sed -i 's/PCSX2/pcsx2/g' emucorex-source/app/build.gradle.kts
+          grep -n 'pcsx2' emucorex-source/app/build.gradle.kts
+
       - name: Cache EmuCoreX Gradle and Cargo outputs
         uses: actions/cache@v4
         with:
@@ -140,8 +149,8 @@ jobs:
           test -f emucorex-source/app/build.gradle.kts
           test -f emucorex-source/app/src/main/cpp/CMakeLists.txt
           test -f emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp
-          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
-          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip
+          test -s emucorex-source/app/src/main/cpp/pcsx2/bin/resources/GameIndex.yaml
+          test -s emucorex-source/app/src/main/cpp/pcsx2/bin/resources/patches.zip
           if ! (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1; then
             cat emucorex-gradle-tasks.txt
             echo "::error::EmuCoreX Gradle task discovery failed."
@@ -185,7 +194,7 @@ jobs:
           cp "$LIB_16K" lemuroid-app/src/main/jniLibs/arm64-v8a/
           cp "$RASHADER" lemuroid-app/src/main/jniLibs/arm64-v8a/
           mkdir -p lemuroid-app/src/main/assets/resources
-          cp -a emucorex-source/app/src/main/cpp/PCSX2/bin/resources/. lemuroid-app/src/main/assets/resources/
+          cp -a emucorex-source/app/src/main/cpp/pcsx2/bin/resources/. lemuroid-app/src/main/assets/resources/
           test -s lemuroid-app/src/main/assets/resources/GameIndex.yaml
           test -s lemuroid-app/src/main/assets/resources/patches.zip
           echo 'Verified EmuCoreX 4K/16K cores and shader library staged without building an upstream APK.'
