@@ -141,7 +141,7 @@ jobs:
           # EmuCoreX pins the previous official archive digest. The upstream
           # latest release is verified above against GitHub's published asset
           # digest, then its digest is updated only in this ephemeral CI checkout.
-          sed -i 's/aa14a46908c1114e0c1f0c06accbfa7efc83c1768fb501699e043cbdb1af797f/bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459/' emucorex-source/app/build.gradle.kts
+          sed -i 's/^val bundledPatchesSha256 = .*/val bundledPatchesSha256 = "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459"/' emucorex-source/app/build.gradle.kts
           grep -q 'bb21a32a32d6d817252e28217647db536a85894ada3db779139c7283a4b459' emucorex-source/app/build.gradle.kts
           test -s "$PATCHES"
 
