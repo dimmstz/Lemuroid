@@ -142,6 +142,42 @@ jobs:
         with:
           targets: aarch64-linux-android
 
+      - name: Provide CI-only Firebase config for native compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          # EmuCoreX applies the Google Services Gradle plugin even though this
+          # workflow only compiles its Kotlin/JNI/native libraries and never
+          # packages or runs the upstream EmuCoreX application. Its private
+          # Firebase config is not part of the native engine source. Supply a
+          # syntactically valid, non-production config so the plugin can create
+          # the generated resources required by compileDebugKotlin.
+          cat > emucorex-source/app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "emucorex-ci-placeholder",
+              "storage_bucket": "emucorex-ci-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.sbro.emucorex"
+                  }
+                },
+                "api_key": [
+                  { "current_key": "CI_ONLY_NOT_A_REAL_API_KEY" }
+                ],
+                "services": {}
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+          test -s emucorex-source/app/google-services.json
+
       - name: Preflight EmuCoreX sources and Gradle configuration
         shell: bash
         run: |
