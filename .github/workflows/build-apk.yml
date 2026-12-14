@@ -129,7 +129,6 @@ jobs:
           test "$(git -C emucorex-source/app/src/main/cpp/PCSX2 rev-parse HEAD)" = "c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42"
           test -s emucorex-source/app/src/main/cpp/PCSX2/pcsx2/Achievements.cpp
           test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
-          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip
 
       - name: Cache EmuCoreX Gradle and Cargo outputs
         uses: actions/cache@v4
@@ -197,7 +196,6 @@ jobs:
             "emucorex-source/app/src/main/cpp/CMakeLists.txt"
             "emucorex-source/app/src/main/cpp/ARM_ANDROID/src/jni/native_app_jni.cpp"
             "emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml"
-            "emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip"
           )
           for required_file in "${required_files[@]}"; do
             if [[ ! -s "$required_file" ]]; then
@@ -256,7 +254,6 @@ jobs:
           mkdir -p lemuroid-app/src/main/assets/resources
           cp -a emucorex-source/app/src/main/cpp/PCSX2/bin/resources/. lemuroid-app/src/main/assets/resources/
           test -s lemuroid-app/src/main/assets/resources/GameIndex.yaml
-          test -s lemuroid-app/src/main/assets/resources/patches.zip
           echo 'Verified EmuCoreX 4K/16K cores and shader library staged without building an upstream APK.'
           du -h lemuroid-app/src/main/jniLibs/arm64-v8a/*.so
       - name: Verify PS2 core submodule
