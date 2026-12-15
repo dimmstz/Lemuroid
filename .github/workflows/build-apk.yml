@@ -193,8 +193,8 @@ jobs:
             "common/AndroidLogging.h"
             "pcsx2/GS/Renderers/Vulkan/GSLsfg.h"
             "pcsx2/IopThread/OwnerAsserts.h"
-            "pcsx2/pcsx2/VifDef.h"
-            "pcsx2/pcsx2/DEV9/ACJV.h"
+            "pcsx2/VifDef.h"
+            "pcsx2/DEV9/ACJV.h"
             "pcsx2/arm64/vuaot/VuAotPipe.h"
           )
           for relative in "${files[@]}"; do
