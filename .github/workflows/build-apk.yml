@@ -190,6 +190,7 @@ jobs:
             "common/TextureCodec.cpp"
             "common/TextureCodec.h"
             "common/AndroidLatencyTrace.h"
+            "common/AndroidLogging.h"
           )
           for relative in "${files[@]}"; do
             if [[ ! -s "$SOURCE/$relative" ]]; then
