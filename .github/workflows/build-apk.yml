@@ -164,6 +164,18 @@ jobs:
           test -s "$LIBS_TARGET/libcurl.a"
           echo "Restored EmuCoreX prebuilt Android static libraries."
 
+          # Restore vendored libjpeg headers required by PCSX2 common/Image.cpp.
+          INCLUDE_SOURCE="$VENDORED/include"
+          INCLUDE_TARGET="$UPSTREAM/include"
+          if [[ ! -s "$INCLUDE_SOURCE/jpeglib.h" ]]; then
+            echo "::error::Pinned EmuCoreX libjpeg header is missing: $INCLUDE_SOURCE/jpeglib.h"
+            exit 1
+          fi
+          mkdir -p "$INCLUDE_TARGET"
+          cp -a "$INCLUDE_SOURCE/." "$INCLUDE_TARGET/"
+          test -s "$INCLUDE_TARGET/jpeglib.h"
+          echo "Restored EmuCoreX third-party headers, including jpeglib.h."
+
           echo "All Android CMake third-party source dependencies and static libraries are present."
   
       - name: Overlay EmuCoreX PCSX2 integration sources
