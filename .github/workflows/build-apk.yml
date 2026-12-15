@@ -285,32 +285,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          settings="emucorex-source/settings.gradle.kts"
-          test -s "$settings"
           python3 - <<'PY'
           from pathlib import Path
           import re
 
           path = Path("emucorex-source/settings.gradle.kts")
-          text = path.read_text()
+          source = path.read_text()
           pattern = re.compile(
-              r'(?m)^plugins\\s*\\{\\s*'
-              r'id\\("org\\.gradle\\.toolchains\\.foojay-resolver-convention"\\)'
-              r'\\s*version\\s*"1\\.0\\.0"\\s*\\}\\s*'
+              r'(?ms)^plugins\s*\{\s*'
+              r'id\("org\.gradle\.toolchains\.foojay-resolver-convention"\)'
+              r'\s*version\s*"1\.0\.0"\s*\}\s*'
           )
-          updated, count = pattern.subn("", text, count=1)
+          updated, count = pattern.subn("", source, count=1)
           if count != 1:
-              raise SystemExit(
-                  "Expected exactly one pinned Foojay resolver plugin block in CI checkout"
-              )
+              # Fallback: remove only the plugins block containing the exact Foojay declaration.
+              lines = source.splitlines(keepends=True)
+              start = next((i for i, line in enumerate(lines) if re.match(r'^\s*plugins\s*\{', line)), None)
+              if start is None:
+                  raise SystemExit("Foojay plugin block not found in isolated EmuCoreX settings")
+              depth = 0
+              end = None
+              for i in range(start, len(lines)):
+                  depth += lines[i].count("{") - lines[i].count("}")
+                  if depth == 0:
+                      end = i + 1
+                      break
+              if end is None or "foojay-resolver-convention" not in "".join(lines[start:end]):
+                  raise SystemExit("Could not safely identify the Foojay plugin block")
+              updated = "".join(lines[:start] + lines[end:])
           if "foojay-resolver-convention" in updated:
               raise SystemExit("Foojay resolver reference remains after CI patch")
           path.write_text(updated)
-          print("Removed unused Foojay resolver; CI uses the explicitly installed JDK 17.")
+          print("Removed unused Foojay resolver from isolated CI checkout.")
           PY
           grep -q 'sourceCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
           grep -q 'targetCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
-  
+
       - name: Preflight EmuCoreX sources and Gradle configuration
         shell: bash
         run: |
