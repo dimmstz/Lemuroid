@@ -189,6 +189,7 @@ jobs:
             "pcsx2/arm64/vuaot/VuAotSpanDump.h"
             "common/TextureCodec.cpp"
             "common/TextureCodec.h"
+            "common/AndroidLatencyTrace.h"
           )
           for relative in "${files[@]}"; do
             if [[ ! -s "$SOURCE/$relative" ]]; then
