@@ -152,6 +152,29 @@ jobs:
           done
           echo "All Android CMake third-party source dependencies are present."
   
+      - name: Overlay EmuCoreX PCSX2 integration sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="emucorex-source/app/src/main/cpp/pcsx2"
+          TARGET="emucorex-source/app/src/main/cpp/PCSX2"
+          files=(
+            "pcsx2/arm64/vuaot/VuAotSpanDump.cpp"
+            "pcsx2/arm64/vuaot/VuAotSpanDump.h"
+            "common/TextureCodec.cpp"
+            "common/TextureCodec.h"
+          )
+          for relative in "${files[@]}"; do
+            if [[ ! -s "$SOURCE/$relative" ]]; then
+              echo "::error::EmuCoreX integration source is missing: $SOURCE/$relative"
+              exit 1
+            fi
+            mkdir -p "$TARGET/$(dirname "$relative")"
+            cp "$SOURCE/$relative" "$TARGET/$relative"
+            test -s "$TARGET/$relative"
+            echo "Overlaid EmuCoreX integration source: $relative"
+          done
+
       - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
