@@ -150,7 +150,21 @@ jobs:
           for dependency in "${dependencies[@]}"; do
             test -s "$UPSTREAM/$dependency/CMakeLists.txt"
           done
-          echo "All Android CMake third-party source dependencies are present."
+
+          # EmuCoreX links prebuilt Android static archives from this directory.
+          # Restore them alongside the dependency source trees in the clean upstream checkout.
+          LIBS_SOURCE="$VENDORED/libs"
+          LIBS_TARGET="$UPSTREAM/libs"
+          if [[ ! -s "$LIBS_SOURCE/libcurl.a" ]]; then
+            echo "::error::Pinned EmuCoreX static library is missing: $LIBS_SOURCE/libcurl.a"
+            exit 1
+          fi
+          mkdir -p "$LIBS_TARGET"
+          cp -a "$LIBS_SOURCE/." "$LIBS_TARGET/"
+          test -s "$LIBS_TARGET/libcurl.a"
+          echo "Restored EmuCoreX prebuilt Android static libraries."
+
+          echo "All Android CMake third-party source dependencies and static libraries are present."
   
       - name: Overlay EmuCoreX PCSX2 integration sources
         shell: bash
