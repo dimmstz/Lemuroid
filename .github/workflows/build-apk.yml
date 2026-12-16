@@ -251,6 +251,37 @@ jobs:
           test -s "$VU_TARGET/microVU_Persist-arm64.h"
           echo "Overlaid complete EmuCoreX ARM64 microVU integration directory."
 
+      - name: Align EmuCoreX save-state callback with pinned PCSX2 API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("emucorex-source/app/src/main/cpp/ARM_ANDROID/src/runtime/android_runtime.cpp")
+          source = path.read_text()
+          old = """        VMManager::SaveStateToSlot(slot, true, [slot](const std::string& message) {
+            __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "save state slot %d failed: %s", slot, message.c_str());
+        }, [completion](bool success) { completion->set_value(success); });"""
+          new = """        // PCSX2 v2.8.0 exposes only an error callback for SaveStateToSlot.
+        // Run the save synchronously on the CPU thread so ticket completion
+        // can be reported accurately without waiting for a nonexistent callback.
+        auto completed = std::make_shared<std::atomic_bool>(false);
+        VMManager::SaveStateToSlot(slot, false, [slot, completion, completed](const std::string& message) {
+            __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "save state slot %d failed: %s", slot, message.c_str());
+            if (!completed->exchange(true))
+                completion->set_value(false);
+        });
+        if (!completed->exchange(true))
+            completion->set_value(true);"""
+          if source.count(old) != 1:
+              raise SystemExit("Expected one outdated four-argument SaveStateToSlot call; refusing an unsafe patch.")
+          source = source.replace(old, new, 1)
+          if "SaveStateToSlot(slot, false," not in source:
+              raise SystemExit("SaveStateToSlot compatibility patch verification failed.")
+          path.write_text(source)
+          print("Aligned save-state call with PCSX2 v2.8.0 three-argument API.")
+          PY
+
       - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
