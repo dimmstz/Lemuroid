@@ -404,16 +404,24 @@ jobs:
           from pathlib import Path
           path = Path("emucorex-source/settings.gradle.kts")
           source = path.read_text()
-          needle = "pluginManagement {\\n"
+          header = "pluginManagement {"
           if "symbol-processing-gradle-plugin" not in source:
-              if source.count(needle) != 1:
+              if source.count(header) != 1:
                   raise SystemExit("Expected exactly one pluginManagement block in EmuCoreX settings")
-              resolution = """pluginManagement {\n    resolutionStrategy {\n        eachPlugin {\n            if (requested.id.id == "com.google.devtools.ksp") {\n                useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:\\u0024{requested.version}")\n            }\n        }\n    }\n"""
-              source = source.replace(needle, resolution, 1)
+              resolution = """pluginManagement {
+              resolutionStrategy {
+                  eachPlugin {
+                      if (requested.id.id == "com.google.devtools.ksp") {
+                          useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:${requested.version}")
+                      }
+                  }
+              }
+          """
+              source = source.replace(header, resolution, 1)
               path.write_text(source)
-          if "symbol-processing-gradle-plugin" not in path.read_text():
-              raise SystemExit("KSP direct module mapping was not applied")
-          print("KSP plugin marker bypass configured; resolving the published implementation module directly.")
+          if 'symbol-processing-gradle-plugin:${requested.version}' not in path.read_text():
+              raise SystemExit("KSP direct module mapping was not applied correctly")
+          print("KSP plugin marker bypass configured.")
           PY
 
       - name: Preflight EmuCoreX sources and Gradle configuration
