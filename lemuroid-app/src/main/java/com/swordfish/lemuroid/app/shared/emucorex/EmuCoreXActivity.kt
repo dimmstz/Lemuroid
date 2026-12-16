@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.shared.emucorex
 
+import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -10,35 +12,46 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import com.sbro.emucorex.core.NativeApp
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
+import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import java.io.File
-import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
  * Dedicated non-Libretro host for EmuCoreX. ARMSX2 continues to use GameActivity.
- * This first host stage supports local paths, seekable SAF descriptors and physical keys.
+ * Native surface, VM, input and shutdown calls are serialized on one executor.
  */
 class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     @Inject lateinit var directoriesManager: DirectoriesManager
 
-    private val nativeExecutor = Executors.newSingleThreadExecutor()
+    private val nativeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val startGameTime = System.currentTimeMillis()
     private lateinit var game: Game
     private lateinit var surfaceView: SurfaceView
     private var gameDescriptor: ParcelFileDescriptor? = null
     private var surfaceGeneration = 0L
-    private var bootRequested = false
-    private var destroyed = false
+    @Volatile private var bootRequested = false
+    @Volatile private var destroyed = false
+    @Volatile private var fatalError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         game = intent.getSerializableExtra(EXTRA_GAME) as? Game ?: run {
+            setResult(Activity.RESULT_CANCELED)
             finish()
             return
         }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (fatalError != null) finish() else finishSuccessfully()
+            }
+        })
 
         try {
             check(EmuCoreXRuntime.isPackaged(this)) {
@@ -65,30 +78,29 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (destroyed) return
         surfaceGeneration += 1
-        runCatching { NativeApp.onNativeSurfaceCreated() }
-            .onFailure { showFatalError("Falha ao criar a superfície gráfica: ${it.message}") }
+        nativeExecutor.execute {
+            runCatching { NativeApp.onNativeSurfaceCreated() }
+                .onFailure { error ->
+                    runOnUiThread { showFatalError("Falha ao criar a superfície gráfica: ${error.message}") }
+                }
+        }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         if (destroyed || width <= 0 || height <= 0) return
         val generation = surfaceGeneration
-        runCatching {
-            NativeApp.onNativeSurfaceChanged(
-                holder.surface,
-                width,
-                height,
-                windowManager.defaultDisplay.refreshRate,
-                generation,
-            )
-        }.onFailure {
-            showFatalError("Falha ao configurar a tela: ${it.message}")
-            return
-        }
-
-        if (!bootRequested) {
-            bootRequested = true
-            nativeExecutor.execute {
-                try {
+        nativeExecutor.execute {
+            if (destroyed) return@execute
+            try {
+                NativeApp.onNativeSurfaceChanged(
+                    holder.surface,
+                    width,
+                    height,
+                    windowManager.defaultDisplay.refreshRate,
+                    generation,
+                )
+                if (!bootRequested) {
+                    bootRequested = true
                     val gamePath = resolveGamePath(game.fileUri)
                     val started = NativeApp.runVMThread(gamePath)
                     if (!started) {
@@ -97,10 +109,10 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                             showFatalError(detail.ifBlank { "O EmuCoreX não conseguiu iniciar este jogo." })
                         }
                     }
-                } catch (error: Exception) {
-                    runOnUiThread {
-                        showFatalError(error.message ?: "Não foi possível abrir o arquivo do jogo.")
-                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    showFatalError(error.message ?: "Não foi possível abrir o arquivo do jogo.")
                 }
             }
         }
@@ -108,34 +120,42 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         if (destroyed) return
-        runCatching { NativeApp.onNativeSurfaceDestroyed(surfaceGeneration) }
+        val generation = surfaceGeneration
+        try {
+            // SurfaceHolder may release the native window as soon as this callback
+            // returns. Wait until the native runtime has detached that generation.
+            nativeExecutor.submit { NativeApp.onNativeSurfaceDestroyed(generation) }
+                .get(10, TimeUnit.SECONDS)
+        } catch (error: Exception) {
+            showFatalError("Falha ao liberar a superfície gráfica: ${error.message}")
+        }
     }
 
     override fun onPause() {
-        if (runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) {
-            runCatching { NativeApp.pause() }
+        if (bootRequested && !destroyed) {
+            nativeExecutor.execute { runCatching { NativeApp.pause() } }
         }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) {
-            runCatching { NativeApp.resume() }
+        if (bootRequested && !destroyed) {
+            nativeExecutor.execute { runCatching { NativeApp.resume() } }
         }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) {
-            NativeApp.onHostKeyEvent(keyCode, true)
+        if (bootRequested && !destroyed) {
+            nativeExecutor.execute { runCatching { NativeApp.onHostKeyEvent(keyCode, true) } }
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) {
-            NativeApp.onHostKeyEvent(keyCode, false)
+        if (bootRequested && !destroyed) {
+            nativeExecutor.execute { runCatching { NativeApp.onHostKeyEvent(keyCode, false) } }
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -143,12 +163,16 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         destroyed = true
-        nativeExecutor.execute {
-            runCatching { NativeApp.shutdown() }
-            gameDescriptor?.close()
-            gameDescriptor = null
+        val shutdown = nativeExecutor.submit {
+            try {
+                runCatching { NativeApp.shutdown() }
+            } finally {
+                runCatching { gameDescriptor?.close() }
+                gameDescriptor = null
+            }
         }
         nativeExecutor.shutdown()
+        runCatching { shutdown.get(15, TimeUnit.SECONDS) }
         super.onDestroy()
     }
 
@@ -175,12 +199,33 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     private fun showFatalError(message: String) {
-        if (isFinishing || destroyed) return
-        setContentView(TextView(this).apply {
-            text = message
-            textSize = 16f
-            setPadding(32, 32, 32, 32)
-        })
+        runOnUiThread {
+            if (isFinishing || destroyed || fatalError != null) return@runOnUiThread
+            fatalError = message
+            setResult(
+                BaseGameActivity.RESULT_ERROR,
+                Intent().putExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR, message),
+            )
+            setContentView(TextView(this).apply {
+                text = "$message\n\nToque para fechar."
+                textSize = 16f
+                setPadding(32, 32, 32, 32)
+                setOnClickListener { finish() }
+            })
+        }
+    }
+
+    private fun finishSuccessfully() {
+        if (isFinishing || fatalError != null) return
+        setResult(
+            Activity.RESULT_OK,
+            Intent().apply {
+                putExtra(BaseGameActivity.PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
+                putExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME, game)
+                putExtra(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK, false)
+            },
+        )
+        finish()
     }
 
     companion object {
