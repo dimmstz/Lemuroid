@@ -421,7 +421,7 @@ jobs:
           fi
           chmod +x emucorex-source/gradlew
           set +e
-          (cd emucorex-source && ./gradlew --no-daemon --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1
+          (cd emucorex-source && ./gradlew --no-daemon --info --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1
           gradle_status=$?
           set -e
           if [[ "$gradle_status" -ne 0 ]]; then
