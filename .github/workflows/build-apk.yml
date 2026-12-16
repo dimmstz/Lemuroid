@@ -522,11 +522,19 @@ jobs:
           }
           LIB_4K="$(find_library libemucore_4k.so)"
           LIB_16K="$(find_library libemucore_16k.so)"
-          RASHADER="$(find_library librashader_capi.so)"
-          mkdir -p lemuroid-app/src/main/jniLibs/arm64-v8a
-          cp "$LIB_4K" lemuroid-app/src/main/jniLibs/arm64-v8a/
-          cp "$LIB_16K" lemuroid-app/src/main/jniLibs/arm64-v8a/
-          cp "$RASHADER" lemuroid-app/src/main/jniLibs/arm64-v8a/
+          # The Rust cdylib target is named liblibrashader_capi.so (note the
+          # double "lib" prefix); its DT_NEEDED entry also requires libc++_shared.
+          RASHADER="$(find_library liblibrashader_capi.so)"
+          CXX_SHARED="$(find_library libc++_shared.so)"
+          JNI_LIBS="lemuroid-app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$JNI_LIBS"
+          cp "$LIB_4K" "$JNI_LIBS/"
+          cp "$LIB_16K" "$JNI_LIBS/"
+          cp "$RASHADER" "$JNI_LIBS/"
+          cp "$CXX_SHARED" "$JNI_LIBS/"
+          for required in libemucore_4k.so libemucore_16k.so liblibrashader_capi.so libc++_shared.so; do
+            test -s "$JNI_LIBS/$required"
+          done
           mkdir -p lemuroid-app/src/main/assets/resources
           cp -a emucorex-source/app/src/main/cpp/PCSX2/bin/resources/. lemuroid-app/src/main/assets/resources/
           test -s lemuroid-app/src/main/assets/resources/GameIndex.yaml
