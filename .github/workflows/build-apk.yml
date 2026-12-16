@@ -405,9 +405,25 @@ jobs:
           path = Path("emucorex-source/settings.gradle.kts")
           source = path.read_text()
           header = "pluginManagement {"
+          if source.count(header) != 1:
+              raise SystemExit("Expected exactly one pluginManagement block in EmuCoreX settings")
+
+          # Prefer the Plugin Portal for plugin markers before Maven Central.
+          # Maven Central returned HTTP 429 in the previous CI run.
+          if "        gradlePluginPortal()\n" not in source:
+              raise SystemExit("Gradle Plugin Portal repository declaration is missing")
+          source = source.replace(
+              "    repositories {\n        google {",
+              "    repositories {\n        gradlePluginPortal()\n        google {",
+              1,
+          )
+          source = source.replace(
+              "        mavenCentral()\n        gradlePluginPortal()\n",
+              "        mavenCentral()\n",
+              1,
+          )
+
           if "symbol-processing-gradle-plugin" not in source:
-              if source.count(header) != 1:
-                  raise SystemExit("Expected exactly one pluginManagement block in EmuCoreX settings")
               resolution = """pluginManagement {
               resolutionStrategy {
                   eachPlugin {
@@ -418,10 +434,15 @@ jobs:
               }
           """
               source = source.replace(header, resolution, 1)
-              path.write_text(source)
-          if 'symbol-processing-gradle-plugin:${requested.version}' not in path.read_text():
+
+          path.write_text(source)
+          persisted = path.read_text()
+          if 'symbol-processing-gradle-plugin:${requested.version}' not in persisted:
               raise SystemExit("KSP direct module mapping was not applied correctly")
-          print("KSP plugin marker bypass configured.")
+          repositories = persisted.split("repositories {", 1)[1].split("}", 1)[0]
+          if repositories.find("gradlePluginPortal()") > repositories.find("google {"):
+              raise SystemExit("Gradle Plugin Portal was not prioritized")
+          print("KSP mapping and Plugin Portal-first resolution configured.")
           PY
 
       - name: Preflight EmuCoreX sources and Gradle configuration
@@ -448,13 +469,30 @@ jobs:
             exit 1
           fi
           chmod +x emucorex-source/gradlew
-          set +e
-          (cd emucorex-source && ./gradlew --no-daemon --info --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1
-          gradle_status=$?
-          set -e
+          gradle_status=1
+          for attempt in 1 2 3 4; do
+            echo "EmuCoreX Gradle preflight attempt $attempt/4"
+            set +e
+            (cd emucorex-source && ./gradlew --no-daemon --info --stacktrace --build-cache :app:tasks --all) > emucorex-gradle-tasks.txt 2>&1
+            gradle_status=$?
+            set -e
+            if [[ "$gradle_status" -eq 0 ]]; then
+              break
+            fi
+            if ! grep -Eqi 'HTTP 429|Too Many Requests|temporarily unavailable|Read timed out|Connection reset' emucorex-gradle-tasks.txt; then
+              cat emucorex-gradle-tasks.txt
+              echo "::error::EmuCoreX Gradle preflight failed for a non-transient reason (exit $gradle_status)."
+              exit "$gradle_status"
+            fi
+            if [[ "$attempt" -lt 4 ]]; then
+              delay=$((attempt * 30))
+              echo "::warning::Transient dependency repository failure; retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
           if [[ "$gradle_status" -ne 0 ]]; then
             cat emucorex-gradle-tasks.txt
-            echo "::error::EmuCoreX Gradle task discovery failed (exit $gradle_status)."
+            echo "::error::EmuCoreX Gradle preflight still fails after 4 attempts."
             exit "$gradle_status"
           fi
           echo 'EmuCoreX Gradle configuration passed preflight. The actual native task is validated by the compile step.'
