@@ -240,6 +240,17 @@ jobs:
           test -s "$VUAOT_TARGET/VuAotIR.cpp"
           echo "Overlaid complete EmuCoreX VU AOT source directory."
 
+          # The JIT oracle also consumes the EmuCoreX ARM64 microVU persistence
+          # integration. It is newer than the pinned upstream PCSX2 checkout,
+          # so restore the complete directory rather than copying one header.
+          VU_SOURCE="$SOURCE/pcsx2/arm64/vu"
+          VU_TARGET="$TARGET/pcsx2/arm64/vu"
+          test -s "$VU_SOURCE/microVU_Persist-arm64.h"
+          mkdir -p "$VU_TARGET"
+          cp -a "$VU_SOURCE/." "$VU_TARGET/"
+          test -s "$VU_TARGET/microVU_Persist-arm64.h"
+          echo "Overlaid complete EmuCoreX ARM64 microVU integration directory."
+
       - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
