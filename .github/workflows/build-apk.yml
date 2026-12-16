@@ -396,6 +396,26 @@ jobs:
           grep -q 'sourceCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
           grep -q 'targetCompatibility = JavaVersion.VERSION_17' emucorex-source/app/build.gradle.kts
 
+      - name: Resolve KSP plugin directly from its Maven artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("emucorex-source/settings.gradle.kts")
+          source = path.read_text()
+          needle = "pluginManagement {\\n"
+          if "symbol-processing-gradle-plugin" not in source:
+              if source.count(needle) != 1:
+                  raise SystemExit("Expected exactly one pluginManagement block in EmuCoreX settings")
+              resolution = """pluginManagement {\n    resolutionStrategy {\n        eachPlugin {\n            if (requested.id.id == "com.google.devtools.ksp") {\n                useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:\\u0024{requested.version}")\n            }\n        }\n    }\n"""
+              source = source.replace(needle, resolution, 1)
+              path.write_text(source)
+          if "symbol-processing-gradle-plugin" not in path.read_text():
+              raise SystemExit("KSP direct module mapping was not applied")
+          print("KSP plugin marker bypass configured; resolving the published implementation module directly.")
+          PY
+
       - name: Preflight EmuCoreX sources and Gradle configuration
         shell: bash
         run: |
