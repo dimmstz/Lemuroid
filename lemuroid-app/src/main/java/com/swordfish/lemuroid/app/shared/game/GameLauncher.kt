@@ -41,11 +41,10 @@ class GameLauncher(
                     activity.runOnUiThread {
                         Toast.makeText(
                             activity,
-                            "O EmuCoreX ainda não carrega os saves automáticos do ARMSX2.",
+                            "O EmuCoreX ainda não carrega os saves automáticos do ARMSX2. O jogo será iniciado do zero.",
                             Toast.LENGTH_LONG,
                         ).show()
                     }
-                    return@launch
                 }
                 activity.startActivityForResult(
                     Intent(activity, EmuCoreXActivity::class.java).putExtra(
