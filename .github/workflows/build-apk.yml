@@ -227,6 +227,19 @@ jobs:
             echo "Overlaid EmuCoreX integration source: $relative"
           done
 
+          # EmuCoreX carries a complete VU AOT implementation which is newer
+          # than the pinned upstream PCSX2 tree. Overlaying only selected files
+          # leaves required headers such as VuAotIR.h absent during compilation.
+          VUAOT_SOURCE="$SOURCE/pcsx2/arm64/vuaot"
+          VUAOT_TARGET="$TARGET/pcsx2/arm64/vuaot"
+          test -s "$VUAOT_SOURCE/VuAotIR.h"
+          test -s "$VUAOT_SOURCE/VuAotLower.h"
+          mkdir -p "$VUAOT_TARGET"
+          cp -a "$VUAOT_SOURCE/." "$VUAOT_TARGET/"
+          test -s "$VUAOT_TARGET/VuAotIR.h"
+          test -s "$VUAOT_TARGET/VuAotIR.cpp"
+          echo "Overlaid complete EmuCoreX VU AOT source directory."
+
       - name: Verify pinned PCSX2 upstream source
         shell: bash
         run: |
