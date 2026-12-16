@@ -205,11 +205,22 @@ jobs:
             "pcsx2/OpcodeFamilies.h"
             "common/ARCADE.h"
           )
+          # Validate the complete overlay before copying anything. This prevents
+          # a missing late-listed header from leaving a partially modified tree.
           for relative in "${files[@]}"; do
             if [[ ! -s "$SOURCE/$relative" ]]; then
               echo "::error::EmuCoreX integration source is missing: $SOURCE/$relative"
               exit 1
             fi
+          done
+
+          # Guard the historically mis-nested VifDef header explicitly.
+          test -s "$SOURCE/pcsx2/VifDef.h"
+          if [[ -e "$SOURCE/pcsx2/pcsx2/VifDef.h" ]]; then
+            echo "::warning::Unexpected nested VifDef path exists; using the canonical pcsx2/VifDef.h."
+          fi
+
+          for relative in "${files[@]}"; do
             mkdir -p "$TARGET/$(dirname "$relative")"
             cp "$SOURCE/$relative" "$TARGET/$relative"
             test -s "$TARGET/$relative"
