@@ -37,6 +37,8 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     private var surfaceGeneration = 0L
     @Volatile private var bootRequested = false
     @Volatile private var destroyed = false
+    @Volatile private var nativeSurfaceCreated = false
+    @Volatile private var nativeSurfaceDestroyed = false
     @Volatile private var fatalError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,6 +80,8 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     override fun surfaceCreated(holder: SurfaceHolder) {
         if (destroyed) return
         surfaceGeneration += 1
+        nativeSurfaceCreated = true
+        nativeSurfaceDestroyed = false
         nativeExecutor.execute {
             runCatching { NativeApp.onNativeSurfaceCreated() }
                 .onFailure { error ->
@@ -119,13 +123,14 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        if (destroyed) return
+        if (!nativeSurfaceCreated || nativeSurfaceDestroyed) return
         val generation = surfaceGeneration
         try {
             // SurfaceHolder may release the native window as soon as this callback
             // returns. Wait until the native runtime has detached that generation.
             nativeExecutor.submit { NativeApp.onNativeSurfaceDestroyed(generation) }
                 .get(10, TimeUnit.SECONDS)
+            nativeSurfaceDestroyed = true
         } catch (error: Exception) {
             showFatalError("Falha ao liberar a superfície gráfica: ${error.message}")
         }
@@ -165,6 +170,10 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
         destroyed = true
         val shutdown = nativeExecutor.submit {
             try {
+                if (nativeSurfaceCreated && !nativeSurfaceDestroyed) {
+                    runCatching { NativeApp.onNativeSurfaceDestroyed(surfaceGeneration) }
+                    nativeSurfaceDestroyed = true
+                }
                 runCatching { NativeApp.shutdown() }
             } finally {
                 runCatching { gameDescriptor?.close() }
