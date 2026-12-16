@@ -198,6 +198,12 @@ jobs:
             "pcsx2/arm64/vuaot/VuAotPipe.h"
             "pcsx2/arm64/vuaot/VuAotDecode.h"
             "pcsx2/arm64/vuaot/VuAotMvuTrace.h"
+            "pcsx2/arm64/vuaot/VuAotLower.h"
+            "pcsx2/arm64/OaknutHelpers-arm64.h"
+            "pcsx2/arm64/cpuRegistersPack-arm64.h"
+            "pcsx2/IopThread/IopThreadMode.h"
+            "pcsx2/OpcodeFamilies.h"
+            "common/ARCADE.h"
           )
           for relative in "${files[@]}"; do
             if [[ ! -s "$SOURCE/$relative" ]]; then
