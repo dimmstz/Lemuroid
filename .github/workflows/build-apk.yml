@@ -221,10 +221,10 @@ jobs:
           path = Path("emucorex-source/app/src/main/cpp/ARM_ANDROID/src/runtime/android_runtime.cpp")
           source = path.read_text()
           pattern = re.compile(
-              r"VMManager::SaveStateToSlot\\(slot,\\s*true,\\s*"
-              r"\\[slot\\]\\(const std::string& message\\)\\s*\\{.*?\\},\\s*"
-              r"\\[completion\\]\\(bool success\\)\\s*\\{\\s*"
-              r"completion->set_value\\(success\\);\\s*\\}\\);",
+              r"VMManager::SaveStateToSlot\(slot,\s*true,\s*"
+              r"\[slot\]\(const std::string& message\)\s*\{.*?\},\s*"
+              r"\[completion\]\(bool success\)\s*\{\s*"
+              r"completion->set_value\(success\);\s*\}\);",
               re.DOTALL,
           )
           replacement = """VMManager::SaveStateToSlot(slot, false, [&save_failed, slot, completion](const std::string& message) {
@@ -234,12 +234,12 @@ jobs:
           });
           if (!save_failed)
               completion->set_value(true);"""
-          marker = "        bool save_failed = false;\\n        "
+          marker = "        bool save_failed = false;\n        "
           if marker not in source:
               needle = "        VMManager::SaveStateToSlot(slot, true,"
               if source.count(needle) != 1:
                   raise SystemExit("Expected exactly one outdated SaveStateToSlot call.")
-              source = source.replace(needle, "        bool save_failed = false;\\n        " + needle, 1)
+              source = source.replace(needle, "        bool save_failed = false;\n        " + needle, 1)
           source, count = pattern.subn(replacement, source, count=1)
           if count != 1:
               raise SystemExit(f"Expected one legacy SaveStateToSlot callback; replaced {count}.")
