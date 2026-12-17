@@ -251,34 +251,41 @@ jobs:
           test -s "$VU_TARGET/microVU_Persist-arm64.h"
           echo "Overlaid complete EmuCoreX ARM64 microVU integration directory."
 
-      - name: Align EmuCoreX save-state callback with pinned PCSX2 API
-        shell: bash
-        run: |
-          set -euo pipefail
+
+          # Patch the external EmuCoreX runtime against the pinned PCSX2 v2.8.0 API.
+          # Keep this in the already-established overlay step so Actions validates
+          # the whole native preparation as one job step.
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
           path = Path("emucorex-source/app/src/main/cpp/ARM_ANDROID/src/runtime/android_runtime.cpp")
           source = path.read_text()
-          old = """        VMManager::SaveStateToSlot(slot, true, [slot](const std::string& message) {
-             __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "save state slot %d failed: %s", slot, message.c_str());
-        }, [completion](bool success) { completion->set_value(success); });"""
-          new = """        // PCSX2 v2.8.0 has an error-only callback. With zip_on_thread=false,
-        // DoSaveState and its error callback complete synchronously on this CPU thread.
-        bool save_failed = false;
-        VMManager::SaveStateToSlot(slot, false, [&save_failed, slot, completion](const std::string& message) {
-            __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "save state slot %d failed: %s", slot, message.c_str());
-            save_failed = true;
-            completion->set_value(false);
-        });
-        if (!save_failed)
-            completion->set_value(true);"""
-          if source.count(old) != 1:
-              raise SystemExit("Expected one outdated four-argument SaveStateToSlot call; refusing an unsafe patch.")
-          source = source.replace(old, new, 1)
-          if "SaveStateToSlot(slot, false," not in source:
-              raise SystemExit("SaveStateToSlot compatibility patch verification failed.")
+          pattern = re.compile(
+              r"VMManager::SaveStateToSlot\\(slot,\\s*true,\\s*"
+              r"\\[slot\\]\\(const std::string& message\\)\\s*\\{.*?\\},\\s*"
+              r"\\[completion\\]\\(bool success\\)\\s*\\{\\s*"
+              r"completion->set_value\\(success\\);\\s*\\}\\);",
+              re.DOTALL,
+          )
+          replacement = """VMManager::SaveStateToSlot(slot, false, [&save_failed, slot, completion](const std::string& message) {
+              __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "save state slot %d failed: %s", slot, message.c_str());
+              save_failed = true;
+              completion->set_value(false);
+          });
+          if (!save_failed)
+              completion->set_value(true);"""
+          marker = "        bool save_failed = false;\\n        "
+          if marker not in source:
+              needle = "        VMManager::SaveStateToSlot(slot, true,"
+              if source.count(needle) != 1:
+                  raise SystemExit("Expected exactly one outdated SaveStateToSlot call.")
+              source = source.replace(needle, "        bool save_failed = false;\\n        " + needle, 1)
+          source, count = pattern.subn(replacement, source, count=1)
+          if count != 1:
+              raise SystemExit(f"Expected one legacy SaveStateToSlot callback; replaced {count}.")
           path.write_text(source)
-          print("Aligned save-state call with PCSX2 v2.8.0 three-argument API.")
+          print("Patched EmuCoreX save-state call for the pinned PCSX2 v2.8.0 API.")
           PY
 
       - name: Verify pinned PCSX2 upstream source
