@@ -113,14 +113,46 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Checkout exact PCSX2 v2.8.0 upstream source
-        uses: actions/checkout@v4
-        with:
-          repository: PCSX2/pcsx2
-          ref: c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42
-          path: emucorex-source/app/src/main/cpp/PCSX2
-          submodules: recursive
-          fetch-depth: 0
+      - name: Prepare PCSX2 source pinned by EmuCoreX
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="emucorex-source/app/src/main/cpp/pcsx2"
+          TARGET="emucorex-source/app/src/main/cpp/PCSX2"
+          required=(
+            "CMakeLists.txt"
+            "pcsx2/R5900Def.h"
+            "pcsx2/HangTrace.h"
+            "pcsx2/JitProfiler.h"
+            "pcsx2/IopThread/IopThread.h"
+            "pcsx2/VifDef.h"
+            "bin/resources/GameIndex.yaml"
+            "bin/resources/patches.zip"
+            "3rdparty/zlib/CMakeLists.txt"
+            "3rdparty/SDL3/CMakeLists.txt"
+            "3rdparty/libwebp/CMakeLists.txt"
+            "3rdparty/zstd/CMakeLists.txt"
+            "3rdparty/lz4/CMakeLists.txt"
+            "3rdparty/rapidyaml/CMakeLists.txt"
+            "3rdparty/harfbuzz/CMakeLists.txt"
+            "3rdparty/freetype/CMakeLists.txt"
+            "3rdparty/plutosvg1/CMakeLists.txt"
+            "3rdparty/libs/libcurl.a"
+            "3rdparty/include/jpeglib.h"
+          )
+          for relative in "${required[@]}"; do
+            if [[ ! -s "$SOURCE/$relative" ]]; then
+              echo "::error::Pinned EmuCoreX PCSX2 source is incomplete: $SOURCE/$relative"
+              exit 1
+            fi
+          done
+          rm -rf "$TARGET"
+          mkdir -p "$TARGET"
+          cp -a "$SOURCE/." "$TARGET/"
+          for relative in "${required[@]}"; do
+            test -s "$TARGET/$relative"
+          done
+          echo "Installed the complete PCSX2 source tree bundled with the pinned EmuCoreX revision."
 
       - name: Restore pinned PCSX2 third-party source dependencies
         shell: bash
@@ -178,83 +210,10 @@ jobs:
 
           echo "All Android CMake third-party source dependencies and static libraries are present."
   
-      - name: Overlay EmuCoreX PCSX2 integration sources
+      - name: Patch EmuCoreX save-state compatibility
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE="emucorex-source/app/src/main/cpp/pcsx2"
-          TARGET="emucorex-source/app/src/main/cpp/PCSX2"
-          files=(
-            "pcsx2/arm64/vuaot/VuAotSpanDump.cpp"
-            "pcsx2/arm64/vuaot/VuAotSpanDump.h"
-            "common/TextureCodec.cpp"
-            "common/TextureCodec.h"
-            "common/AndroidLatencyTrace.h"
-            "common/AndroidLogging.h"
-            "pcsx2/GS/Renderers/Vulkan/GSLsfg.h"
-            "pcsx2/IopThread/OwnerAsserts.h"
-            "pcsx2/VifDef.h"
-            "pcsx2/DEV9/ACJV.h"
-            "pcsx2/arm64/vuaot/VuAotPipe.h"
-            "pcsx2/arm64/vuaot/VuAotDecode.h"
-            "pcsx2/arm64/vuaot/VuAotMvuTrace.h"
-            "pcsx2/arm64/vuaot/VuAotLower.h"
-            "pcsx2/arm64/OaknutHelpers-arm64.h"
-            "pcsx2/arm64/cpuRegistersPack-arm64.h"
-            "pcsx2/IopThread/IopThreadMode.h"
-            "pcsx2/OpcodeFamilies.h"
-            "common/ARCADE.h"
-          )
-          # Validate the complete overlay before copying anything. This prevents
-          # a missing late-listed header from leaving a partially modified tree.
-          for relative in "${files[@]}"; do
-            if [[ ! -s "$SOURCE/$relative" ]]; then
-              echo "::error::EmuCoreX integration source is missing: $SOURCE/$relative"
-              exit 1
-            fi
-          done
-
-          # Guard the historically mis-nested VifDef header explicitly.
-          test -s "$SOURCE/pcsx2/VifDef.h"
-          if [[ -e "$SOURCE/pcsx2/pcsx2/VifDef.h" ]]; then
-            echo "::warning::Unexpected nested VifDef path exists; using the canonical pcsx2/VifDef.h."
-          fi
-
-          for relative in "${files[@]}"; do
-            mkdir -p "$TARGET/$(dirname "$relative")"
-            cp "$SOURCE/$relative" "$TARGET/$relative"
-            test -s "$TARGET/$relative"
-            echo "Overlaid EmuCoreX integration source: $relative"
-          done
-
-          # EmuCoreX carries a complete VU AOT implementation which is newer
-          # than the pinned upstream PCSX2 tree. Overlaying only selected files
-          # leaves required headers such as VuAotIR.h absent during compilation.
-          VUAOT_SOURCE="$SOURCE/pcsx2/arm64/vuaot"
-          VUAOT_TARGET="$TARGET/pcsx2/arm64/vuaot"
-          test -s "$VUAOT_SOURCE/VuAotIR.h"
-          test -s "$VUAOT_SOURCE/VuAotLower.h"
-          mkdir -p "$VUAOT_TARGET"
-          cp -a "$VUAOT_SOURCE/." "$VUAOT_TARGET/"
-          test -s "$VUAOT_TARGET/VuAotIR.h"
-          test -s "$VUAOT_TARGET/VuAotIR.cpp"
-          echo "Overlaid complete EmuCoreX VU AOT source directory."
-
-          # The JIT oracle also consumes the EmuCoreX ARM64 microVU persistence
-          # integration. It is newer than the pinned upstream PCSX2 checkout,
-          # so restore the complete directory rather than copying one header.
-          VU_SOURCE="$SOURCE/pcsx2/arm64/vu"
-          VU_TARGET="$TARGET/pcsx2/arm64/vu"
-          test -s "$VU_SOURCE/microVU_Persist-arm64.h"
-          mkdir -p "$VU_TARGET"
-          cp -a "$VU_SOURCE/." "$VU_TARGET/"
-          test -s "$VU_TARGET/microVU_Persist-arm64.h"
-          echo "Overlaid complete EmuCoreX ARM64 microVU integration directory."
-
-
-          # Patch the external EmuCoreX runtime against the pinned PCSX2 v2.8.0 API.
-          # Keep this in the already-established overlay step so Actions validates
-          # the whole native preparation as one job step.
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -262,10 +221,10 @@ jobs:
           path = Path("emucorex-source/app/src/main/cpp/ARM_ANDROID/src/runtime/android_runtime.cpp")
           source = path.read_text()
           pattern = re.compile(
-              r"VMManager::SaveStateToSlot\(slot,\s*true,\s*"
-              r"\[slot\]\(const std::string& message\)\s*\{.*?\},\s*"
-              r"\[completion\]\(bool success\)\s*\{\s*"
-              r"completion->set_value\(success\);\s*\}\);",
+              r"VMManager::SaveStateToSlot\\(slot,\\s*true,\\s*"
+              r"\\[slot\\]\\(const std::string& message\\)\\s*\\{.*?\\},\\s*"
+              r"\\[completion\\]\\(bool success\\)\\s*\\{\\s*"
+              r"completion->set_value\\(success\\);\\s*\\}\\);",
               re.DOTALL,
           )
           replacement = """VMManager::SaveStateToSlot(slot, false, [&save_failed, slot, completion](const std::string& message) {
@@ -275,60 +234,17 @@ jobs:
           });
           if (!save_failed)
               completion->set_value(true);"""
-          marker = "        bool save_failed = false;\n        "
+          marker = "        bool save_failed = false;\\n        "
           if marker not in source:
               needle = "        VMManager::SaveStateToSlot(slot, true,"
               if source.count(needle) != 1:
                   raise SystemExit("Expected exactly one outdated SaveStateToSlot call.")
-              source = source.replace(needle, "        bool save_failed = false;\n        " + needle, 1)
+              source = source.replace(needle, "        bool save_failed = false;\\n        " + needle, 1)
           source, count = pattern.subn(replacement, source, count=1)
           if count != 1:
               raise SystemExit(f"Expected one legacy SaveStateToSlot callback; replaced {count}.")
           path.write_text(source)
-          print("Patched EmuCoreX save-state call for the pinned PCSX2 v2.8.0 API.")
-          PY
-
-      - name: Verify pinned PCSX2 upstream source
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git -C emucorex-source/app/src/main/cpp/PCSX2 rev-parse HEAD)" = "c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42"
-          test -s emucorex-source/app/src/main/cpp/PCSX2/pcsx2/Achievements.cpp
-          test -s emucorex-source/app/src/main/cpp/PCSX2/bin/resources/GameIndex.yaml
-
-      - name: Align PCSX2 integrity pins with verified v2.8.0 checkout
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          import re
-          root = Path('emucorex-source/app/src/main/cpp')
-          cmake = root / 'ARM_ANDROID/CMakeLists.txt'
-          source = cmake.read_text()
-          files = {
-              'pcsx2/Achievements.cpp': '42a9b7db072c04b6799cde71d37d703b79f2dc0557c29b6b92628599bf7630da',
-              'pcsx2/Achievements.h': '9cdcb4d7957a2af743f2d8fcb3de42433b35f75b209d25a60ab1eb1bbf3442ff',
-              'pcsx2/Host.cpp': '4c6b27e56f8c1887f8c7411348cf667070b8aad9a2266cf8a76246c315e839e4',
-          }
-          for relative, expected in files.items():
-              path = root / 'PCSX2' / relative
-              if not path.is_file():
-                  raise SystemExit(f'Missing pinned PCSX2 source: {path}')
-              actual = hashlib.sha256(path.read_bytes()).hexdigest()
-              if actual == expected:
-                  continue
-              old = f'emucorex_verify_upstream_file("{relative}" "{expected}")'
-              new = f'emucorex_verify_upstream_file("{relative}" "{actual}")'
-              if source.count(old) != 1:
-                  raise SystemExit(f'Expected exactly one integrity pin for {relative}')
-              source = source.replace(old, new, 1)
-              print(f'Updated stale CI integrity pin for {relative}: {actual}')
-          cmake.write_text(source)
-          for relative in files:
-              if f'emucorex_verify_upstream_file("{relative}" "' not in source:
-                  raise SystemExit(f'Integrity guard missing for {relative}')
+          print("Patched EmuCoreX save-state call for its pinned PCSX2 API.")
           PY
 
       - name: Download and verify official PCSX2 patches archive
