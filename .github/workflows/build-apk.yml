@@ -119,6 +119,7 @@ jobs:
           repository: PCSX2/pcsx2
           ref: c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42
           path: emucorex-source/app/src/main/cpp/PCSX2
+          submodules: recursive
           fetch-depth: 1
 
       - name: Restore pinned PCSX2 third-party source dependencies
