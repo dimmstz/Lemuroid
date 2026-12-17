@@ -113,46 +113,13 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Prepare PCSX2 source pinned by EmuCoreX
-        shell: bash
-        run: |
-          set -euo pipefail
-          SOURCE="emucorex-source/app/src/main/cpp/pcsx2"
-          TARGET="emucorex-source/app/src/main/cpp/PCSX2"
-          required=(
-            "CMakeLists.txt"
-            "pcsx2/R5900Def.h"
-            "pcsx2/HangTrace.h"
-            "pcsx2/JitProfiler.h"
-            "pcsx2/IopThread/IopThread.h"
-            "pcsx2/VifDef.h"
-            "bin/resources/GameIndex.yaml"
-            "bin/resources/patches.zip"
-            "3rdparty/zlib/CMakeLists.txt"
-            "3rdparty/SDL3/CMakeLists.txt"
-            "3rdparty/libwebp/CMakeLists.txt"
-            "3rdparty/zstd/CMakeLists.txt"
-            "3rdparty/lz4/CMakeLists.txt"
-            "3rdparty/rapidyaml/CMakeLists.txt"
-            "3rdparty/harfbuzz/CMakeLists.txt"
-            "3rdparty/freetype/CMakeLists.txt"
-            "3rdparty/plutosvg1/CMakeLists.txt"
-            "3rdparty/libs/libcurl.a"
-            "3rdparty/include/jpeglib.h"
-          )
-          for relative in "${required[@]}"; do
-            if [[ ! -s "$SOURCE/$relative" ]]; then
-              echo "::error::Pinned EmuCoreX PCSX2 source is incomplete: $SOURCE/$relative"
-              exit 1
-            fi
-          done
-          rm -rf "$TARGET"
-          mkdir -p "$TARGET"
-          cp -a "$SOURCE/." "$TARGET/"
-          for relative in "${required[@]}"; do
-            test -s "$TARGET/$relative"
-          done
-          echo "Installed the complete PCSX2 source tree bundled with the pinned EmuCoreX revision."
+      - name: Checkout exact PCSX2 v2.8.0 source required by EmuCoreX integration
+        uses: actions/checkout@v4
+        with:
+          repository: PCSX2/pcsx2
+          ref: c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42
+          path: emucorex-source/app/src/main/cpp/PCSX2
+          fetch-depth: 1
 
       - name: Restore pinned PCSX2 third-party source dependencies
         shell: bash
