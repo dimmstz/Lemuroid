@@ -225,7 +225,7 @@ jobs:
 
           vendored = Path("emucorex-source/app/src/main/cpp/pcsx2")
           upstream = Path("emucorex-source/app/src/main/cpp/PCSX2")
-          required_roots = ("common", "pcsx2")
+          required_roots = ("common", "pcsx2", "cmake")
           copied = 0
           replaced = 0
           audited = 0
@@ -268,6 +268,7 @@ jobs:
               )
 
           critical = (
+              "cmake/GSCacheBuildId.cmake",
               "common/TextureCodec.cpp",
               "common/TextureCodec.h",
               "common/AndroidLatencyTrace.h",
@@ -290,7 +291,7 @@ jobs:
               if not (upstream / relative).is_file():
                   raise SystemExit(f"Critical native dependency missing after overlay: {relative}")
           print(
-              f"EmuCoreX fork overlay audit passed: {audited} files checked, "
+              f"EmuCoreX fork overlay audit passed: {audited} files checked across common, pcsx2, and cmake, "
               f"{copied} added, {replaced} upstream files replaced with their pinned fork versions."
           )
           PY
