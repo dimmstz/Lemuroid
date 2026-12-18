@@ -193,6 +193,21 @@ jobs:
           test -s "$LIBS_TARGET/libcurl.a"
           echo "Restored EmuCoreX prebuilt Android static libraries."
 
+          # The Android GS build links shaderc as a prebuilt ARM64 archive.
+          # It lives in EmuCoreX's vendored shaderc tree, not in libs/.
+          SHADERC_SOURCE="$VENDORED/shaderc/libs"
+          SHADERC_TARGET="$UPSTREAM/shaderc/libs"
+          SHADERC_ARCHIVE="$SHADERC_SOURCE/system/arm64-v8a/libshaderc.a"
+          if [[ ! -s "$SHADERC_ARCHIVE" ]]; then
+            echo "::error::Pinned EmuCoreX shaderc archive is missing: $SHADERC_ARCHIVE"
+            exit 1
+          fi
+          mkdir -p "$SHADERC_TARGET"
+          cp -a "$SHADERC_SOURCE/." "$SHADERC_TARGET/"
+          test -s "$SHADERC_TARGET/system/arm64-v8a/libshaderc.a"
+          cmp "$SHADERC_ARCHIVE" "$SHADERC_TARGET/system/arm64-v8a/libshaderc.a"
+          echo "Restored and verified the pinned Android ARM64 shaderc archive."
+
           # Restore vendored libjpeg headers required by PCSX2 common/Image.cpp.
           INCLUDE_SOURCE="$VENDORED/include"
           INCLUDE_TARGET="$UPSTREAM/include"
