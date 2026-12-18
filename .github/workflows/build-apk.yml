@@ -240,7 +240,7 @@ jobs:
 
           vendored = Path("emucorex-source/app/src/main/cpp/pcsx2")
           upstream = Path("emucorex-source/app/src/main/cpp/PCSX2")
-          required_roots = ("common", "pcsx2", "cmake")
+          required_roots = ("common", "pcsx2", "cmake", "bin")
           copied = 0
           replaced = 0
           audited = 0
@@ -301,6 +301,7 @@ jobs:
               "pcsx2/arm64/vuaot/VuAotDecode.h",
               "pcsx2/arm64/vuaot/VuAotSpanDump.cpp",
               "pcsx2/arm64/vuaot/VuAotSpanDump.h",
+              "bin/resources/shaders/common/ffx_fsr1.h",
           )
           for relative in critical:
               if not (upstream / relative).is_file():
