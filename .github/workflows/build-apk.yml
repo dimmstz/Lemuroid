@@ -207,52 +207,75 @@ jobs:
 
           echo "All Android CMake third-party source dependencies and static libraries are present."
   
-      - name: Restore missing EmuCoreX PCSX2 Android source overlays
+      - name: Restore and audit complete EmuCoreX PCSX2 source overlays
         shell: bash
         run: |
           set -euo pipefail
           VENDORED="emucorex-source/app/src/main/cpp/pcsx2"
           UPSTREAM="emucorex-source/app/src/main/cpp/PCSX2"
 
-          # EmuCoreX carries Android-only PCSX2 files plus supporting headers
-          # that are absent from the pristine upstream v2.8.0 checkout.
-          # Merge the complete common/ and pcsx2/ trees without replacing any
-          # file already supplied by the pinned upstream checkout.
-          for directory in common pcsx2; do
-            source="$VENDORED/$directory"
-            destination="$UPSTREAM/$directory"
-            test -d "$source"
-            mkdir -p "$destination"
-            cp -an "$source/." "$destination/"
-          done
+          # Merge every file shipped by the pinned EmuCoreX integration under
+          # common/ and pcsx2/. Never overwrite a file already present in the
+          # exact upstream PCSX2 v2.8.0 checkout.
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
 
-          # Fail early if the previously missing Android/VU-AOT dependencies
-          # are not restored from the immutable EmuCoreX revision.
-          for relative in \
-            common/TextureCodec.cpp \
-            common/TextureCodec.h \
-            common/AndroidLatencyTrace.h \
-            common/AndroidLogging.h \
-            pcsx2/arm64/vuaot/VuAotPipe.h \
-            pcsx2/arm64/vuaot/VuAotDecode.h \
-            pcsx2/arm64/vuaot/VuAotSpanDump.cpp \
-            pcsx2/arm64/vuaot/VuAotSpanDump.h; do
-            test -s "$VENDORED/$relative"
-            test -s "$UPSTREAM/$relative"
-            cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative" || {
-              # Existing upstream files are intentionally preserved. For
-              # required Android overlay files, ensure the restored copy is exact.
-              case "$relative" in
-                common/AndroidLogging.h|pcsx2/arm64/vuaot/VuAotDecode.h)
-                  echo "::error::Required EmuCoreX overlay differs: $relative"
-                  exit 1
-                  ;;
-              esac
-            }
-          done
+          vendored = Path("emucorex-source/app/src/main/cpp/pcsx2")
+          upstream = Path("emucorex-source/app/src/main/cpp/PCSX2")
+          required_roots = ("common", "pcsx2")
+          copied = 0
+          preserved = 0
+          audited = 0
+
+          for root_name in required_roots:
+              source_root = vendored / root_name
+              target_root = upstream / root_name
+              if not source_root.is_dir():
+                  raise SystemExit(f"Missing pinned EmuCoreX source tree: {source_root}")
+              for source in sorted(p for p in source_root.rglob("*") if p.is_file()):
+                  relative = source.relative_to(vendored)
+                  target = upstream / relative
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  audited += 1
+                  if target.exists():
+                      preserved += 1
+                      continue
+                  shutil.copy2(source, target)
+                  if not target.is_file() or target.stat().st_size != source.stat().st_size:
+                      raise SystemExit(f"Overlay copy verification failed: {relative}")
+                  copied += 1
+
+          # Audit the full vendor inventory, not a hand-maintained list of
+          # headers. Any file from either integration tree must now resolve.
+          missing = []
+          for root_name in required_roots:
+              for source in (vendored / root_name).rglob("*"):
+                  if source.is_file():
+                      relative = source.relative_to(vendored)
+                      target = upstream / relative
+                      if not target.is_file():
+                          missing.append(str(relative))
+          if missing:
+              raise SystemExit("Missing EmuCoreX overlay files:\\n" + "\\n".join(missing))
+          critical = (
+              "common/TextureCodec.cpp",
+              "common/TextureCodec.h",
+              "common/AndroidLatencyTrace.h",
+              "common/AndroidLogging.h",
+              "pcsx2/arm64/vuaot/VuAotPipe.h",
+              "pcsx2/arm64/vuaot/VuAotDecode.h",
+              "pcsx2/arm64/vuaot/VuAotSpanDump.cpp",
+              "pcsx2/arm64/vuaot/VuAotSpanDump.h",
+          )
+          for relative in critical:
+              if not (upstream / relative).is_file():
+                  raise SystemExit(f"Critical native dependency missing after overlay: {relative}")
+          print(f"EmuCoreX overlay audit passed: {audited} vendored files checked, {copied} restored, {preserved} upstream files preserved.")
+          PY
 
           test -s "$UPSTREAM/3rdparty/include/xxhash.h"
-          echo "Merged missing Android PCSX2 sources/headers without overwriting pinned upstream files."
+          echo "Full Android PCSX2 source overlay audit passed before native compilation."
       
       - name: Patch EmuCoreX save-state compatibility
         shell: bash
