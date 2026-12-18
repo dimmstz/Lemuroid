@@ -488,6 +488,15 @@ jobs:
               1,
           )
 
+          # Android Gradle Plugin artifacts are published in Google Maven.
+          # Do not let Gradle fall through to Maven Central for this group:
+          # CI has repeatedly received HTTP 429 from repo.maven.apache.org.
+          source = source.replace(
+              "        mavenCentral()",
+              '        mavenCentral { content { excludeGroup("com.android.tools.build") } }',
+              1,
+          )
+
           if "symbol-processing-gradle-plugin" not in source:
               resolution = """pluginManagement {
               resolutionStrategy {
