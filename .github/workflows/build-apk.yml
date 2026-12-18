@@ -496,6 +496,14 @@ jobs:
               '        mavenCentral { content { excludeGroup("com.android.tools.build") } }',
               1,
           )
+          # The Plugin Portal can redirect Android Gradle Plugin artifacts to
+          # Maven Central. Exclude that group there as well so AGP resolves
+          # exclusively from Google's Maven repository.
+          source = source.replace(
+              "        gradlePluginPortal()",
+              '        gradlePluginPortal { content { excludeGroup("com.android.tools.build") } }',
+              1,
+          )
 
           if "symbol-processing-gradle-plugin" not in source:
               resolution = """pluginManagement {
@@ -517,9 +525,11 @@ jobs:
           if 'symbol-processing-gradle-plugin:${requested.version}' not in persisted:
               raise SystemExit("KSP direct module mapping was not applied correctly")
           repositories = persisted.split("repositories {", 1)[1].split("}", 1)[0]
-          if repositories.find("gradlePluginPortal()") > repositories.find("google {"):
-              raise SystemExit("Gradle Plugin Portal was not prioritized")
-          print("KSP mapping and Plugin Portal-first resolution configured.")
+          if repositories.find("google {") > repositories.find("gradlePluginPortal"):
+              raise SystemExit("Google Maven must precede the filtered Plugin Portal")
+          if 'excludeGroup("com.android.tools.build")' not in repositories:
+              raise SystemExit("Android Gradle Plugin is not excluded from fallback repositories")
+          print("AGP restricted to Google Maven; KSP direct mapping configured.")
           PY
 
       - name: Preflight EmuCoreX sources and Gradle configuration
