@@ -207,33 +207,53 @@ jobs:
 
           echo "All Android CMake third-party source dependencies and static libraries are present."
   
-      - name: Restore EmuCoreX Android-only PCSX2 source overlays
+      - name: Restore missing EmuCoreX PCSX2 Android source overlays
         shell: bash
         run: |
           set -euo pipefail
           VENDORED="emucorex-source/app/src/main/cpp/pcsx2"
           UPSTREAM="emucorex-source/app/src/main/cpp/PCSX2"
 
-          # These files are part of the pinned EmuCoreX Android integration,
-          # not the pristine upstream v2.8.0 tree. Keep upstream's guarded
-          # core files untouched and restore only the explicitly referenced overlays.
-          for relative in common/TextureCodec.cpp common/TextureCodec.h common/AndroidLatencyTrace.h; do
-            test -s "$VENDORED/$relative"
-            mkdir -p "$UPSTREAM/$(dirname "$relative")"
-            install -m 0644 "$VENDORED/$relative" "$UPSTREAM/$relative"
-            cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative"
+          # EmuCoreX carries Android-only PCSX2 files plus supporting headers
+          # that are absent from the pristine upstream v2.8.0 checkout.
+          # Merge the complete common/ and pcsx2/ trees without replacing any
+          # file already supplied by the pinned upstream checkout.
+          for directory in common pcsx2; do
+            source="$VENDORED/$directory"
+            destination="$UPSTREAM/$directory"
+            test -d "$source"
+            mkdir -p "$destination"
+            cp -an "$source/." "$destination/"
           done
 
-          for relative in pcsx2/arm64/vuaot/VuAotPipe.h pcsx2/arm64/vuaot/VuAotSpanDump.cpp pcsx2/arm64/vuaot/VuAotSpanDump.h; do
+          # Fail early if the previously missing Android/VU-AOT dependencies
+          # are not restored from the immutable EmuCoreX revision.
+          for relative in \
+            common/TextureCodec.cpp \
+            common/TextureCodec.h \
+            common/AndroidLatencyTrace.h \
+            common/AndroidLogging.h \
+            pcsx2/arm64/vuaot/VuAotPipe.h \
+            pcsx2/arm64/vuaot/VuAotDecode.h \
+            pcsx2/arm64/vuaot/VuAotSpanDump.cpp \
+            pcsx2/arm64/vuaot/VuAotSpanDump.h; do
             test -s "$VENDORED/$relative"
-            mkdir -p "$UPSTREAM/$(dirname "$relative")"
-            install -m 0644 "$VENDORED/$relative" "$UPSTREAM/$relative"
-            cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative"
+            test -s "$UPSTREAM/$relative"
+            cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative" || {
+              # Existing upstream files are intentionally preserved. For
+              # required Android overlay files, ensure the restored copy is exact.
+              case "$relative" in
+                common/AndroidLogging.h|pcsx2/arm64/vuaot/VuAotDecode.h)
+                  echo "::error::Required EmuCoreX overlay differs: $relative"
+                  exit 1
+                  ;;
+              esac
+            }
           done
 
           test -s "$UPSTREAM/3rdparty/include/xxhash.h"
-          echo "Restored and verified all six Android integration overlay files required by the native build."
-
+          echo "Merged missing Android PCSX2 sources/headers without overwriting pinned upstream files."
+      
       - name: Patch EmuCoreX save-state compatibility
         shell: bash
         run: |
