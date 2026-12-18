@@ -321,7 +321,7 @@ jobs:
           PATCHES="emucorex-source/app/src/main/cpp/PCSX2/bin/resources/patches.zip"
           mkdir -p "$(dirname "$PATCHES")"
           curl --fail --location --retry 3 --output "$PATCHES" "https://github.com/PCSX2/pcsx2_patches/releases/download/latest/patches.zip"
-          echo "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459  $PATCHES" | sha256sum --check -
+          echo "6be14d230eebd2e8c26e8d08a40a4996a3af658b8e7018fed1328ea2c91295b2  $PATCHES" | sha256sum --check -
           # EmuCoreX pins the previous official archive digest. The upstream
           # latest release is verified above against GitHub's published asset
           # digest, then its digest is updated only in this ephemeral CI checkout.
@@ -330,7 +330,7 @@ jobs:
           import re
           path = Path("emucorex-source/app/build.gradle.kts")
           source = path.read_text()
-          digest = "bb21a32a32d6d817252e28217647db536a85894ada3db77913929c7283a4b459"
+          digest = "6be14d230eebd2e8c26e8d08a40a4996a3af658b8e7018fed1328ea2c91295b2"
           updated, count = re.subn(
               r'(?m)^(\s*val bundledPatchesSha256\s*=\s*")[^"]+(")',
               lambda match: match.group(1) + digest + match.group(2),
