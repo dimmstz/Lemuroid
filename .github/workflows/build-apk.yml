@@ -231,7 +231,7 @@ jobs:
             cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative"
           done
 
-          test -s "$UPSTREAM/3rdparty/xxhash/xxhash.h" || test -s "$UPSTREAM/3rdparty/xxhash/xxhash.h.in"
+          test -s "$UPSTREAM/3rdparty/include/xxhash.h"
           echo "Restored and verified the four Android integration overlay files required by CMake."
 
       - name: Patch EmuCoreX save-state compatibility
