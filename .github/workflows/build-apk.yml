@@ -217,14 +217,14 @@ jobs:
           # These files are part of the pinned EmuCoreX Android integration,
           # not the pristine upstream v2.8.0 tree. Keep upstream's guarded
           # core files untouched and restore only the explicitly referenced overlays.
-          for relative in common/TextureCodec.cpp common/TextureCodec.h; do
+          for relative in common/TextureCodec.cpp common/TextureCodec.h common/AndroidLatencyTrace.h; do
             test -s "$VENDORED/$relative"
             mkdir -p "$UPSTREAM/$(dirname "$relative")"
             install -m 0644 "$VENDORED/$relative" "$UPSTREAM/$relative"
             cmp -s "$VENDORED/$relative" "$UPSTREAM/$relative"
           done
 
-          for relative in pcsx2/arm64/vuaot/VuAotSpanDump.cpp pcsx2/arm64/vuaot/VuAotSpanDump.h; do
+          for relative in pcsx2/arm64/vuaot/VuAotPipe.h pcsx2/arm64/vuaot/VuAotSpanDump.cpp pcsx2/arm64/vuaot/VuAotSpanDump.h; do
             test -s "$VENDORED/$relative"
             mkdir -p "$UPSTREAM/$(dirname "$relative")"
             install -m 0644 "$VENDORED/$relative" "$UPSTREAM/$relative"
@@ -232,7 +232,7 @@ jobs:
           done
 
           test -s "$UPSTREAM/3rdparty/include/xxhash.h"
-          echo "Restored and verified the four Android integration overlay files required by CMake."
+          echo "Restored and verified all six Android integration overlay files required by the native build."
 
       - name: Patch EmuCoreX save-state compatibility
         shell: bash
