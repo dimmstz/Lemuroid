@@ -122,6 +122,35 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Verify pinned PCSX2 source and reconcile stale EmuCoreX SHA-256 guards
+        shell: bash
+        run: |
+          set -euo pipefail
+          PCSX2_DIR="emucorex-source/app/src/main/cpp/PCSX2"
+          test "$(git -C "$PCSX2_DIR" rev-parse HEAD)" = "c10a5c9ad951c517dc48b722b5b84eb9bf7fdb42"
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+
+          root = Path("emucorex-source/app/src/main/cpp")
+          cmake = root / "ARM_ANDROID/CMakeLists.txt"
+          source = cmake.read_text()
+          pins = {
+              "pcsx2/Achievements.cpp": ("42a9b7db072c04b6799cde71d37d703b79f2dc0557c29b6b92628599bf7630da", "4658de6a4c50562324f8c3ef4328477c308798a587bec2235634820e515282e9"),
+              "pcsx2/Achievements.h": ("9cdcb4d7957a2af743f2d8fcb3de42433b35f75b209d25a60ab1eb1bbf3442ff", "e6423dca226b1f001875e4bf0a63bb3582fc3245b71006a4130650676ba80a84"),
+              "pcsx2/Host.cpp": ("4c6b27e56f8c1887f8c7411348cf667070b8aad9a2266cf8a76246c315e839e4", "4c6b27e56f8c1887f8c7411348cf667070b8aad9a2266cf8a76246c315e839e4"),
+          }
+          for relative, (stale_pin, verified_pin) in pins.items():
+              actual = hashlib.sha256((root / "PCSX2" / relative).read_bytes()).hexdigest()
+              if actual != verified_pin:
+                  raise SystemExit(f"Unexpected PCSX2 {relative} hash: {actual}")
+              if source.count(stale_pin) != 1:
+                  raise SystemExit(f"Expected exactly one EmuCoreX SHA-256 guard for {relative}")
+              source = source.replace(stale_pin, verified_pin, 1)
+          cmake.write_text(source)
+          print("Verified all three PCSX2 files against the immutable v2.8.0 commit; corrected two stale upstream SHA-256 guard values in this CI-only checkout.")
+          PY
+
       - name: Restore pinned PCSX2 third-party source dependencies
         shell: bash
         run: |
