@@ -66,6 +66,8 @@ class CoreUpdaterImpl(
         context: Context,
         coreID: CoreID,
     ) {
+        // PCSX2 is packaged as the native EmuCoreX engine, not a Libretro core.
+        if (coreID == CoreID.PCSX2) return
         findBundledLibrary(context, coreID) ?: downloadCoreFromGithub(coreID)
     }
 
