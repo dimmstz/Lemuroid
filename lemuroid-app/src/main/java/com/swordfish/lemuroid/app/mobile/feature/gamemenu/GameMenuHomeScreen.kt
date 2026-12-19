@@ -18,6 +18,7 @@ import com.alorma.compose.settings.storage.memory.rememberMemoryIntSettingState
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsMenuLink
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
@@ -141,16 +142,18 @@ fun GameMenuHomeScreen(
             },
         )
 
-        LemuroidSettingsMenuLink(
-            title = { Text(text = "Configurações do PCSX2") },
-            icon = {
-                Icon(
-                    painterResource(R.drawable.ic_menu_settings),
-                    contentDescription = "Configurações do PCSX2",
-                )
-            },
-            onClick = { navController.navigateToRoute(GameMenuRoute.PCSX2_SETTINGS) },
-        )
+        if (gameMenuRequest.coreConfig.coreID == CoreID.PCSX2) {
+            LemuroidSettingsMenuLink(
+                title = { Text(text = "Configurações do PCSX2") },
+                icon = {
+                    Icon(
+                        painterResource(R.drawable.ic_menu_settings),
+                        contentDescription = "Configurações do PCSX2",
+                    )
+                },
+                onClick = { navController.navigateToRoute(GameMenuRoute.PCSX2_SETTINGS) },
+            )
+        }
 
         if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
             LemuroidSettingsMenuLink(
