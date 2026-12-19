@@ -92,6 +92,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                 "BIOS do PlayStation 2 não encontrada. Importe scph10000.bin nas configurações do Lemuroid."
             }
             EmuCoreXRuntime.initialize(this, systemDirectory)
+            EmuCoreXSettings.applySaved(this)
             surfaceView = SurfaceView(this).apply {
                 keepScreenOn = true
                 holder.addCallback(this@EmuCoreXActivity)
@@ -168,6 +169,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                             showFatalError(detail.ifBlank { "O EmuCoreX não conseguiu iniciar este jogo." })
                         }
                     } else {
+                        EmuCoreXSettings.applyLiveOnly(this)
                         // Match Lemuroid's loadSave request; do not load a state on every cold boot.
                         if (shouldLoadAutoSave) {
                             val loaded = EmuCoreXRuntime.tryLoadAutoSave(gamePath)
