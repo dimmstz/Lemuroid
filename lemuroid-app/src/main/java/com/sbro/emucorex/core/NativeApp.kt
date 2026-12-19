@@ -34,6 +34,7 @@ object NativeApp {
     @JvmStatic external fun hasValidVm(): Boolean
     @JvmStatic external fun getGameSerial(): String?
     @JvmStatic external fun getSaveStatePathForFile(path: String, slot: Int): String?
+    @JvmStatic external fun saveStateToSlot(slot: Int): Boolean
     @JvmStatic external fun loadStateFromSlot(slot: Int): Boolean
     @JvmStatic external fun getLastBootError(): String?
 
