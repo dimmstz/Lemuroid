@@ -56,6 +56,11 @@ enum class CoreID(
         "ARMSX2",
         "libarmsx2_libretro_android.so",
     ),
+    PCSX2(
+        "pcsx2",
+        "PCSX2",
+        "",
+    ),
     PPSSPP(
         "ppsspp",
         "PPSSPP",
