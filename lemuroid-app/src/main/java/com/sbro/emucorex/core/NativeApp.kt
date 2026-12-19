@@ -32,6 +32,9 @@ object NativeApp {
     @JvmStatic external fun resume()
     @JvmStatic external fun shutdown()
     @JvmStatic external fun hasValidVm(): Boolean
+    @JvmStatic external fun getGameSerial(): String?
+    @JvmStatic external fun getSaveStatePathForFile(path: String, slot: Int): String?
+    @JvmStatic external fun loadStateFromSlot(slot: Int): Boolean
     @JvmStatic external fun getLastBootError(): String?
 
     // JNI callback contract. Haptics are wired to the host input manager later.
