@@ -25,7 +25,7 @@ object DocumentFileParser {
             .lowercase()
             .split('/')
         val isExcludedArchive =
-            fileName.endsWith(".adpkg.zip") ||
+            fileName.endsWith(".adpkg.zip") || fileName.startsWith("turnip") ||
                 (fileName.startsWith("firmware") && fileName.endsWith(".zip")) ||
                 pathSegments.any { it == "drivers" || it == "turnip" }
         if (isExcludedArchive) {
