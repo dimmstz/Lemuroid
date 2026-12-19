@@ -34,49 +34,30 @@ internal fun EmuCoreXTouchControls(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
-    // Match MobileGameScreen's constraint-based left/right pad placement.
-    // The old equal-width Row placed both controls near the screen centre.
+    // Use the same layout constraints as ARMSX2's MobileGameScreen.
     CompositionLocalProvider(LocalLemuroidPadTheme provides padTheme) {
         PadKit(
             modifier = Modifier.fillMaxSize(),
             onInputEvents = onInputEvents,
         ) {
+            val padKitScope = this
             ConstraintLayout(
                 modifier = Modifier.fillMaxSize(),
                 constraintSet = GameScreenLayout.buildConstraintSet(isLandscape, true),
             ) {
-                val leftPad = createRefFor(GameScreenLayout.CONSTRAINTS_LEFT_PAD)
-                val rightPad = createRefFor(GameScreenLayout.CONSTRAINTS_RIGHT_PAD)
-                val gameView = createRefFor(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
-
-                Box(Modifier.constrainAs(gameView) {
-                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    top.linkTo(parent.top)
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(parent.bottom)
-                })
-                controller.leftComposable(this, Modifier.constrainAs(leftPad) {
-                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    start.linkTo(parent.start)
-                    end.linkTo(rightPad.start)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    horizontalBias = 0f
-                    verticalBias = 1f
-                }, settings)
-                controller.rightComposable(this, Modifier.constrainAs(rightPad) {
-                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
-                    start.linkTo(leftPad.end)
-                    end.linkTo(parent.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    horizontalBias = 1f
-                    verticalBias = 1f
-                }, settings)
+                Box(Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_VIEW))
+                with(padKitScope) {
+                    controller.leftComposable(
+                        padKitScope,
+                        Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_PAD),
+                        settings,
+                    )
+                    controller.rightComposable(
+                        padKitScope,
+                        Modifier.layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_PAD),
+                        settings,
+                    )
+                }
             }
         }
     }
