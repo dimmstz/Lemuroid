@@ -141,6 +141,17 @@ fun GameMenuHomeScreen(
             },
         )
 
+        LemuroidSettingsMenuLink(
+            title = { Text(text = "Configurações do PCSX2") },
+            icon = {
+                Icon(
+                    painterResource(R.drawable.ic_menu_settings),
+                    contentDescription = "Configurações do PCSX2",
+                )
+            },
+            onClick = { navController.navigateToRoute(GameMenuRoute.PCSX2_SETTINGS) },
+        )
+
         if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
             LemuroidSettingsMenuLink(
                 title = { Text(text = stringResource(id = R.string.game_menu_settings)) },
