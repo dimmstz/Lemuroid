@@ -637,7 +637,8 @@ jobs:
           find_library() {
             local name="$1"
             local result
-            result="$(grep -E "/${name}$" emucorex-native-files.txt | head -n 1 || true)"
+            # Match the basename literally; libc++_shared.so contains regex metacharacters.
+            result="$(awk -v wanted="$name" '{ n = split($0, parts, "/"); if (parts[n] == wanted) { print; exit } }' emucorex-native-files.txt)"
             if [[ -z "$result" || ! -s "$result" ]]; then
               echo "::error::EmuCoreX native preflight did not produce $name"
               exit 1
