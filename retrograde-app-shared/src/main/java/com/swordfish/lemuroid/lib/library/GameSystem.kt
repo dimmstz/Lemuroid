@@ -860,6 +860,13 @@ data class GameSystem(
                             skipDuplicateFrames = false,
                             supportedOnlyArchitectures = setOf("arm64-v8a"),
                         ),
+                        SystemCoreConfig(
+                            coreID = CoreID.PCSX2,
+                            controllerConfigs = hashMapOf(),
+                            statesSupported = false,
+                            supportsLibretroVFS = false,
+                            supportedOnlyArchitectures = setOf("arm64-v8a"),
+                        ),
                     ),
                     uniqueExtensions = listOf(),
                     supportedExtensions =
