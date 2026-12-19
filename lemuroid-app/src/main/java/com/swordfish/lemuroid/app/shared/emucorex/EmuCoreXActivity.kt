@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -31,6 +32,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     private val nativeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val startGameTime = System.currentTimeMillis()
+    private val tag = "EmuCoreXActivity"
     private lateinit var game: Game
     private lateinit var surfaceView: SurfaceView
     private var gameDescriptor: ParcelFileDescriptor? = null
@@ -72,7 +74,11 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                 isFocusableInTouchMode = true
             }
             setContentView(FrameLayout(this).apply { addView(surfaceView) })
+        } catch (error: LinkageError) {
+            Log.e(tag, "Native/JNI linkage failed during EmuCoreX initialization", error)
+            showFatalError("Falha ao carregar a ponte JNI do EmuCoreX: ${error.message}")
         } catch (error: Exception) {
+            Log.e(tag, "EmuCoreX initialization failed", error)
             showFatalError(error.message ?: "Falha ao iniciar o EmuCoreX.")
         }
     }
@@ -109,12 +115,24 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                     val started = NativeApp.runVMThread(gamePath)
                     if (!started) {
                         val detail = NativeApp.getLastBootError().orEmpty()
+                        Log.e(tag, "Native VM boot failed: ${detail.ifBlank { "no native detail" }}")
                         runOnUiThread {
                             showFatalError(detail.ifBlank { "O EmuCoreX não conseguiu iniciar este jogo." })
                         }
+                    } else {
+                        // runVMThread returns only after native VM startup completes.
+                        // Keep auto-load on the same executor as all other native calls.
+                        val loaded = EmuCoreXRuntime.tryLoadAutoSave(gamePath)
+                        Log.i(tag, "VM started; automatic slot-0 save load=$loaded")
                     }
                 }
+            } catch (error: LinkageError) {
+                Log.e(tag, "Native/JNI linkage failed while starting game", error)
+                runOnUiThread {
+                    showFatalError("Falha de ligação JNI do EmuCoreX: ${error.message}")
+                }
             } catch (error: Exception) {
+                Log.e(tag, "EmuCoreX game startup failed", error)
                 runOnUiThread {
                     showFatalError(error.message ?: "Não foi possível abrir o arquivo do jogo.")
                 }
