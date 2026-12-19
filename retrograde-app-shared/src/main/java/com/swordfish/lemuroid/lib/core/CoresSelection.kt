@@ -69,20 +69,23 @@ class CoresSelection(
     private fun getSelectedCoreNameForSystem(system: GameSystem): Flow<String> {
         return flow {
             val preferenceKey = computeSystemPreferenceKey(system.id)
+            val availableCoreNames = system.systemCoreConfigs.map { it.coreID.coreName }.toSet()
             val currentValue = flowSharedPreferences.sharedPreferences.getString(preferenceKey, null)
-            var defaultValue = currentValue
+            val selectedValue =
+                currentValue
+                    ?.takeIf { it in availableCoreNames }
+                    ?: getDefaultCoreForSystem(system)
 
-            if (currentValue == null) {
-                defaultValue = getDefaultCoreForSystem(system)
+            if (currentValue != selectedValue) {
                 flowSharedPreferences.sharedPreferences.edit(true) {
-                    putString(preferenceKey, defaultValue)
+                    putString(preferenceKey, selectedValue)
                 }
             }
 
             val preference =
                 flowSharedPreferences.getString(
                     preferenceKey,
-                    defaultValue,
+                    selectedValue,
                 )
             emitAll(preference.asFlow())
         }.flowOn(Dispatchers.IO)
@@ -90,6 +93,9 @@ class CoresSelection(
 
     // TODO Also get rid of this when desmume is gone
     private fun getDefaultCoreForSystem(system: GameSystem): String {
+        if (system.id == SystemID.PS2) {
+            return CoreID.ARMSX2.coreName
+        }
         if (system.id == SystemID.NDS) {
             return if (desmumeMigrationHandler.hasPendingDesmumeSaves()) {
                 CoreID.DESMUME.coreName
