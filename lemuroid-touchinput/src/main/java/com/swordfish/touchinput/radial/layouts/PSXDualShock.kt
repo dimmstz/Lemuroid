@@ -78,13 +78,13 @@ fun PadKitScope.PSXDualShockRight(
                         Id.Key(KeyEvent.KEYCODE_BUTTON_Y) to {
                             LemuroidButtonForeground(
                                 pressed = it,
-                                icon = R.drawable.psx_square,
+                                icon = R.drawable.psx_triangle,
                             )
                         },
                         Id.Key(KeyEvent.KEYCODE_BUTTON_X) to {
                             LemuroidButtonForeground(
                                 pressed = it,
-                                icon = R.drawable.psx_triangle,
+                                icon = R.drawable.psx_square,
                             )
                         },
                     ),
