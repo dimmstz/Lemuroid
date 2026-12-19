@@ -51,7 +51,7 @@ class GameLauncher(
 
                 if (useEmuCoreX && !enginePackaged) {
                     withContext(Dispatchers.Main.immediate) {
-                        activity.displayToast(R.string.game_loader_error_load_core)
+                        activity.displayToast(com.swordfish.lemuroid.ext.R.string.game_loader_error_load_core)
                     }
                     Timber.e("PCSX2 was selected but its native libraries/resources are not packaged")
                     return@launch
