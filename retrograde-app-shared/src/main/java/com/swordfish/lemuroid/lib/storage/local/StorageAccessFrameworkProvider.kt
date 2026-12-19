@@ -147,7 +147,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
             "keys", "pup", "pkg", "mec", "nvm", "erom", "rom1", "rom2",
         )
         val excludedArchive =
-            normalizedName.endsWith(".adpkg.zip") ||
+            normalizedName.endsWith(".adpkg.zip") || normalizedName.startsWith("turnip") ||
                 (normalizedName.startsWith("firmware") && normalizedName.endsWith(".zip"))
         val excludedDriverPath = pathSegments.any { it == "drivers" || it == "turnip" }
 
