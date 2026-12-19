@@ -107,8 +107,12 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 val mimeType = it.getString(3)
 
                 if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    resultDirectories.add(documentId)
-                } else {
+                    if (!isExcludedDirectory(documentName)) {
+                        resultDirectories.add(documentId)
+                    } else {
+                        Timber.i("Skipping non-ROM directory during SAF scan: $documentName")
+                    }
+                } else if (!isExcludedFile(documentName, documentId)) {
                     val documentUri =
                         DocumentsContract.buildDocumentUriUsingTree(
                             treeUri,
@@ -129,6 +133,25 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         }
 
         return resultFiles to resultDirectories
+    }
+
+    private fun isExcludedDirectory(name: String): Boolean =
+        name.trim().lowercase() in setOf("ps2_bios", "bios", "drivers", "arquivos")
+
+    private fun isExcludedFile(name: String, documentId: String): Boolean {
+        val normalizedName = name.trim().lowercase()
+        val normalizedPath = documentId.replace('\\', '/').lowercase()
+        val pathSegments = normalizedPath.split('/')
+        val extension = normalizedName.substringAfterLast('.', "")
+        val deniedExtensions = setOf(
+            "keys", "pup", "pkg", "mec", "nvm", "erom", "rom1", "rom2",
+        )
+        val excludedArchive =
+            normalizedName.endsWith(".adpkg.zip") ||
+                (normalizedName.startsWith("firmware") && normalizedName.endsWith(".zip"))
+        val excludedDriverPath = pathSegments.any { it == "drivers" || it == "turnip" }
+
+        return extension in deniedExtensions || excludedArchive || excludedDriverPath
     }
 
     override fun getGameRomFiles(
