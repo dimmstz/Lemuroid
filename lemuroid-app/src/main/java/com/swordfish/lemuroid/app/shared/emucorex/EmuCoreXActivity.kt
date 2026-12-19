@@ -34,6 +34,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     private val startGameTime = System.currentTimeMillis()
     private val tag = "EmuCoreXActivity"
     private lateinit var game: Game
+    private var shouldLoadAutoSave = false
     private lateinit var surfaceView: SurfaceView
     private var gameDescriptor: ParcelFileDescriptor? = null
     private var surfaceGeneration = 0L
@@ -45,6 +46,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shouldLoadAutoSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
         game = intent.getSerializableExtra(EXTRA_GAME) as? Game ?: run {
             setResult(Activity.RESULT_CANCELED)
             finish()
@@ -120,10 +122,13 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                             showFatalError(detail.ifBlank { "O EmuCoreX não conseguiu iniciar este jogo." })
                         }
                     } else {
-                        // runVMThread returns only after native VM startup completes.
-                        // Keep auto-load on the same executor as all other native calls.
-                        val loaded = EmuCoreXRuntime.tryLoadAutoSave(gamePath)
-                        Log.i(tag, "VM started; automatic slot-0 save load=$loaded")
+                        // Match Lemuroid's loadSave request; do not load a state on every cold boot.
+                        if (shouldLoadAutoSave) {
+                            val loaded = EmuCoreXRuntime.tryLoadAutoSave(gamePath)
+                            Log.i(tag, "VM started; requested automatic slot-0 save load=$loaded")
+                        } else {
+                            Log.i(tag, "VM started without an automatic save-load request")
+                        }
                     }
                 }
             } catch (error: LinkageError) {
@@ -257,5 +262,6 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     companion object {
         const val EXTRA_GAME = "com.swordfish.lemuroid.extra.EMUCOREX_GAME"
+        const val EXTRA_LOAD_SAVE = "com.swordfish.lemuroid.extra.EMUCOREX_LOAD_SAVE"
     }
 }
