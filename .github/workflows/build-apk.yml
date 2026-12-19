@@ -208,6 +208,20 @@ jobs:
           cmp "$SHADERC_ARCHIVE" "$SHADERC_TARGET/system/arm64-v8a/libshaderc.a"
           echo "Restored and verified the pinned Android ARM64 shaderc archive."
 
+          # Restore shaderc public headers as well as its prebuilt archive.
+          # PCSX2 includes shaderc/shaderc.h through 3rdparty/shaderc/include.
+          SHADERC_INCLUDE_SOURCE="$VENDORED/shaderc/include"
+          SHADERC_INCLUDE_TARGET="$UPSTREAM/shaderc/include"
+          if [[ ! -s "$SHADERC_INCLUDE_SOURCE/shaderc/shaderc.h" ]]; then
+            echo "::error::Pinned EmuCoreX shaderc header is missing: $SHADERC_INCLUDE_SOURCE/shaderc/shaderc.h"
+            exit 1
+          fi
+          mkdir -p "$SHADERC_INCLUDE_TARGET"
+          cp -a "$SHADERC_INCLUDE_SOURCE/." "$SHADERC_INCLUDE_TARGET/"
+          test -s "$SHADERC_INCLUDE_TARGET/shaderc/shaderc.h"
+          cmp "$SHADERC_INCLUDE_SOURCE/shaderc/shaderc.h" "$SHADERC_INCLUDE_TARGET/shaderc/shaderc.h"
+          echo "Restored and verified the pinned shaderc public headers."
+
           # Restore vendored libjpeg headers required by PCSX2 common/Image.cpp.
           INCLUDE_SOURCE="$VENDORED/include"
           INCLUDE_TARGET="$UPSTREAM/include"
