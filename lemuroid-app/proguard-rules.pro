@@ -82,3 +82,8 @@
 
 ## LibretroDroid
 -keep class com.swordfish.libretrodroid.** { *; }
+
+## EmuCoreX JNI entry points: class names and @JvmStatic method names are resolved by JNI.
+-keep,includedescriptorclasses class com.sbro.emucorex.core.utils.SDLControllerManager { *; }
+-keep,includedescriptorclasses class com.sbro.emucorex.core.hid.HIDDeviceManager { *; }
+-keep,includedescriptorclasses class com.sbro.emucorex.core.NativeApp { *; }
