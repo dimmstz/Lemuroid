@@ -12,6 +12,8 @@ import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import com.sbro.emucorex.core.NativeApp
@@ -31,6 +33,16 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     @Inject lateinit var directoriesManager: DirectoriesManager
 
     private val nativeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val virtualInput by lazy {
+        EmuCoreXVirtualInput { keyCode, pressed ->
+            if (bootRequested && !destroyed) {
+                nativeExecutor.execute {
+                    runCatching { NativeApp.onHostKeyEvent(keyCode, pressed) }
+                        .onFailure { Log.e(tag, "Virtual input dispatch failed", it) }
+                }
+            }
+        }
+    }
     private val startGameTime = System.currentTimeMillis()
     private val tag = "EmuCoreXActivity"
     private lateinit var game: Game
@@ -75,7 +87,30 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                 isFocusable = true
                 isFocusableInTouchMode = true
             }
-            setContentView(FrameLayout(this).apply { addView(surfaceView) })
+            val touchControlsView = ComposeView(this).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    EmuCoreXTouchControls { events -> virtualInput.handle(events) }
+                }
+            }
+            setContentView(
+                FrameLayout(this).apply {
+                    addView(
+                        surfaceView,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                        ),
+                    )
+                    addView(
+                        touchControlsView,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                        ),
+                    )
+                },
+            )
         } catch (error: LinkageError) {
             Log.e(tag, "Native/JNI linkage failed during EmuCoreX initialization", error)
             showFatalError("Falha ao carregar a ponte JNI do EmuCoreX: ${error.message}")
@@ -159,8 +194,18 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && bootRequested && !destroyed) {
+            virtualInput.releaseAll()
+            nativeExecutor.execute { runCatching { NativeApp.resetKeyStatus() } }
+        }
+    }
+
     override fun onPause() {
         if (bootRequested && !destroyed) {
+            virtualInput.releaseAll()
+            nativeExecutor.execute { runCatching { NativeApp.resetKeyStatus() } }
             nativeExecutor.execute { runCatching { NativeApp.pause() } }
         }
         super.onPause()
