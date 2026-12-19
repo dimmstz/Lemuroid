@@ -233,6 +233,12 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // Hardware volume keys belong to Android's audio stream, not the PS2 pad.
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        ) return super.onKeyDown(keyCode, event)
+
         if (bootRequested && !destroyed) {
             nativeExecutor.execute { runCatching { NativeApp.onHostKeyEvent(keyCode, true) } }
             return true
@@ -241,6 +247,11 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        ) return super.onKeyUp(keyCode, event)
+
         if (bootRequested && !destroyed) {
             nativeExecutor.execute { runCatching { NativeApp.onHostKeyEvent(keyCode, false) } }
             return true
