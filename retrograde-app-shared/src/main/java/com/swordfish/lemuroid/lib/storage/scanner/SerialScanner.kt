@@ -144,19 +144,29 @@ object SerialScanner {
     fun extractInfo(
         fileName: String,
         inputStream: InputStream,
+        expectedSystem: SystemID? = null,
     ): DiskInfo {
-        Timber.d("Extracting disk info for $fileName")
+        Timber.d("Extracting disk info for $fileName (path hint=$expectedSystem)")
         inputStream.buffered(READ_BUFFER_SIZE).use {
-            return when (FileUtils.extractExtension(fileName)) {
+            return when (FileUtils.extractExtension(fileName).lowercase()) {
                 "pbp" -> extractInfoForPBP(it)
-                "iso", "bin" -> standardExtractInfo(it)
+                "iso", "bin" -> standardExtractInfo(it, expectedSystem)
                 "3ds" -> extractInfoFor3DS(it)
                 else -> DiskInfo(null, null)
             }
         }
     }
 
-    private fun standardExtractInfo(openedStream: InputStream): DiskInfo {
+    private fun standardExtractInfo(
+        openedStream: InputStream,
+        expectedSystem: SystemID? = null,
+    ): DiskInfo {
+        // A PS2 directory is a stronger classification hint than the shared
+        // PLAYSTATION signature used by both PS1 and PS2 media.
+        if (expectedSystem == SystemID.PS2) {
+            Timber.i("SystemID selected from explicit PS2 folder context")
+            return DiskInfo(null, SystemID.PS2)
+        }
         openedStream.mark(READ_BUFFER_SIZE)
         val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
 
