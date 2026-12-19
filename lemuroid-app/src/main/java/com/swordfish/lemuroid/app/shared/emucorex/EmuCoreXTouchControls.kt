@@ -1,10 +1,15 @@
 package com.swordfish.lemuroid.app.shared.emucorex
 
 import android.view.KeyEvent
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.constraintlayout.compose.ConstraintLayout
+import com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,22 +31,52 @@ internal fun EmuCoreXTouchControls(
     val settings = remember { TouchControllerSettingsManager.Settings() }
     val controller = remember { TouchControllerID.getConfig(TouchControllerID.PSX_DUALSHOCK) }
     val padTheme = remember { LemuroidPadTheme() }
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
-    // BaseGameScreen normally provides this CompositionLocal. EmuCoreXActivity
-    // hosts Compose directly, so it must install the same theme explicitly.
+    // Match MobileGameScreen's constraint-based left/right pad placement.
+    // The old equal-width Row placed both controls near the screen centre.
     CompositionLocalProvider(LocalLemuroidPadTheme provides padTheme) {
         PadKit(
             modifier = Modifier.fillMaxSize(),
             onInputEvents = onInputEvents,
         ) {
-            val padKitScope = this
-            Row(modifier = Modifier.fillMaxSize()) {
-                val leftModifier = Modifier.weight(1f).fillMaxHeight()
-                val rightModifier = Modifier.weight(1f).fillMaxHeight()
-                with(padKitScope) {
-                    controller.leftComposable(padKitScope, leftModifier, settings)
-                    controller.rightComposable(padKitScope, rightModifier, settings)
-                }
+            ConstraintLayout(
+                modifier = Modifier.fillMaxSize(),
+                constraintSet = GameScreenLayout.buildConstraintSet(isLandscape, true),
+            ) {
+                val leftPad = createRefFor(GameScreenLayout.CONSTRAINTS_LEFT_PAD)
+                val rightPad = createRefFor(GameScreenLayout.CONSTRAINTS_RIGHT_PAD)
+                val gameView = createRefFor(GameScreenLayout.CONSTRAINTS_GAME_VIEW)
+
+                Box(Modifier.constrainAs(gameView) {
+                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    top.linkTo(parent.top)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    bottom.linkTo(parent.bottom)
+                })
+                controller.leftComposable(this, Modifier.constrainAs(leftPad) {
+                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    start.linkTo(parent.start)
+                    end.linkTo(rightPad.start)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                    horizontalBias = 0f
+                    verticalBias = 1f
+                }, settings)
+                controller.rightComposable(this, Modifier.constrainAs(rightPad) {
+                    width = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    height = androidx.constraintlayout.compose.Dimension.fillToConstraints
+                    start.linkTo(leftPad.end)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                    horizontalBias = 1f
+                    verticalBias = 1f
+                }, settings)
             }
         }
     }
