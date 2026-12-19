@@ -444,6 +444,12 @@ jobs:
                 "api_key": [
                   { "current_key": "CI_ONLY_NOT_A_REAL_API_KEY" }
                 ],
+                "oauth_client": [
+                  {
+                    "client_id": "000000000000-ci-placeholder.apps.googleusercontent.com",
+                    "client_type": 3
+                  }
+                ],
                 "services": {}
               }
             ],
