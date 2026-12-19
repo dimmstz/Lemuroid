@@ -1,7 +1,6 @@
 package com.swordfish.lemuroid.app.shared.emucorex
 
 import android.view.KeyEvent
-import androidx.compose.foundation.layout.Modifier
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
