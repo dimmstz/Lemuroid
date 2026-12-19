@@ -2,7 +2,6 @@ package com.swordfish.lemuroid.app.shared.game
 
 import android.app.Activity
 import android.content.Intent
-import android.widget.Toast
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.app.shared.emucorex.EmuCoreXActivity
@@ -37,20 +36,11 @@ class GameLauncher(
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
 
             if (system.id == SystemID.PS2 && EmuCoreXSettings.isEnabled(activity)) {
-                if (loadSave) {
-                    activity.runOnUiThread {
-                        Toast.makeText(
-                            activity,
-                            "O EmuCoreX ainda não carrega os saves automáticos do ARMSX2. O jogo será iniciado do zero.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-                }
                 activity.startActivityForResult(
-                    Intent(activity, EmuCoreXActivity::class.java).putExtra(
-                        EmuCoreXActivity.EXTRA_GAME,
-                        game,
-                    ),
+                    Intent(activity, EmuCoreXActivity::class.java).apply {
+                        putExtra(EmuCoreXActivity.EXTRA_GAME, game)
+                        putExtra(EmuCoreXActivity.EXTRA_LOAD_SAVE, loadSave)
+                    },
                     BaseGameActivity.REQUEST_PLAY_GAME,
                 )
                 return@launch
