@@ -51,6 +51,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     private var gameDescriptor: ParcelFileDescriptor? = null
     private var surfaceGeneration = 0L
     @Volatile private var bootRequested = false
+    @Volatile private var autoSaveQueued = false
     @Volatile private var destroyed = false
     @Volatile private var nativeSurfaceCreated = false
     @Volatile private var nativeSurfaceDestroyed = false
@@ -93,8 +94,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                     EmuCoreXTouchControls { events -> virtualInput.handle(events) }
                 }
             }
-            setContentView(
-                FrameLayout(this).apply {
+            val gameContainer = FrameLayout(this).apply {
                     addView(
                         surfaceView,
                         FrameLayout.LayoutParams(
@@ -109,8 +109,9 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
                             FrameLayout.LayoutParams.MATCH_PARENT,
                         ),
                     )
-                },
-            )
+                    touchControlsView.bringToFront()
+                }
+            setContentView(gameContainer)
         } catch (error: LinkageError) {
             Log.e(tag, "Native/JNI linkage failed during EmuCoreX initialization", error)
             showFatalError("Falha ao carregar a ponte JNI do EmuCoreX: ${error.message}")
@@ -205,8 +206,20 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     override fun onPause() {
         if (bootRequested && !destroyed) {
             virtualInput.releaseAll()
-            nativeExecutor.execute { runCatching { NativeApp.resetKeyStatus() } }
-            nativeExecutor.execute { runCatching { NativeApp.pause() } }
+            if (!autoSaveQueued) {
+                autoSaveQueued = true
+                nativeExecutor.execute {
+                    runCatching { NativeApp.resetKeyStatus() }
+                    val saved = runCatching { NativeApp.saveStateToSlot(0) }.getOrDefault(false)
+                    Log.i(tag, "Automatic save slot=0 on pause result=$saved")
+                    runCatching { NativeApp.pause() }
+                }
+            } else {
+                nativeExecutor.execute {
+                    runCatching { NativeApp.resetKeyStatus() }
+                    runCatching { NativeApp.pause() }
+                }
+            }
         }
         super.onPause()
     }
