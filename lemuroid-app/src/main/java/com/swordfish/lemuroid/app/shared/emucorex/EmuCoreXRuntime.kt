@@ -5,6 +5,7 @@ import android.os.Build
 import android.system.Os
 import android.system.OsConstants
 import android.util.Base64
+import android.util.Log
 import com.sbro.emucorex.core.NativeApp
 import java.io.File
 import java.io.FileOutputStream
@@ -17,6 +18,7 @@ import javax.net.ssl.X509TrustManager
  * The runtime is deliberately not wired into the Libretro loader.
  */
 object EmuCoreXRuntime {
+    private const val TAG = "EmuCoreXRuntime"
     private const val DATA_DIRECTORY = "emucorex"
     private const val RESOURCE_ASSET_ROOT = "resources"
     private const val UPSTREAM_REVISION = "8baf362906ffb2df2e3a336b71a78ba449dc5c2f"
@@ -38,6 +40,7 @@ object EmuCoreXRuntime {
         systemDirectory: File? = null,
     ) {
         if (initialized) return
+        verifyJniBridgeClasses(context)
         loadLibraries()
         val appContext = context.applicationContext
         val dataRoot = File(appContext.filesDir, DATA_DIRECTORY)
@@ -56,6 +59,58 @@ object EmuCoreXRuntime {
         }
         NativeApp.initialize(dataRoot.absolutePath, Build.VERSION.SDK_INT)
         initialized = true
+    }
+
+    /**
+     * JNI_OnLoad resolves these exact app classes by fully-qualified name.
+     * Verify they are visible before loading libemucore, otherwise CheckJNI
+     * can abort the process while native registration is in progress.
+     */
+    private fun verifyJniBridgeClasses(context: Context) {
+        val required = listOf(
+            "com.sbro.emucorex.core.utils.SDLControllerManager",
+            "com.sbro.emucorex.core.hid.HIDDeviceManager",
+        )
+        required.forEach { className ->
+            try {
+                Class.forName(className, false, context.classLoader)
+                Log.i(TAG, "JNI bridge available: $className")
+            } catch (error: ClassNotFoundException) {
+                throw IllegalStateException("JNI bridge class missing from APK: $className", error)
+            } catch (error: LinkageError) {
+                throw IllegalStateException("JNI bridge class cannot be linked: $className", error)
+            }
+        }
+    }
+
+    /**
+     * Load the existing per-game PCSX2 save state only after runVMThread
+     * has completed and the native VM reports itself valid.
+     */
+    fun tryLoadAutoSave(gamePath: String): Boolean {
+        if (!NativeApp.hasValidVm()) {
+            Log.w(TAG, "Auto-load skipped: native VM is not ready")
+            return false
+        }
+
+        val serial = NativeApp.getGameSerial().orEmpty()
+        val path = NativeApp.getSaveStatePathForFile(gamePath, 0)
+        val saveFile = path?.let(::File)
+        val exists = saveFile?.isFile == true
+        val size = if (exists) saveFile!!.length() else 0L
+        Log.i(
+            TAG,
+            "Auto-load slot=0 serial=$serial path=$path exists=$exists size=$size",
+        )
+
+        if (!exists || size <= 0L) {
+            Log.i(TAG, "Auto-load skipped: no valid slot-0 save state")
+            return false
+        }
+
+        val loaded = NativeApp.loadStateFromSlot(0)
+        Log.i(TAG, "Auto-load result=$loaded slot=0 serial=$serial")
+        return loaded
     }
 
     fun pageSizeBytes(): Long =
