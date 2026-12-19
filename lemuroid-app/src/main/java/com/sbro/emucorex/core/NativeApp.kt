@@ -15,6 +15,19 @@ object NativeApp {
     @JvmStatic external fun setNativeCrashLogFilePath(path: String)
 
     @JvmStatic external fun runVMThread(path: String): Boolean
+    // PCSX2 runtime settings exposed by the pinned EmuCoreX JNI bridge.
+    @JvmStatic external fun setAspectRatio(type: Int)
+    @JvmStatic external fun renderUpscalemultiplier(value: Float)
+    @JvmStatic external fun getMaxUpscaleMultiplier(renderer: Int): Int
+    @JvmStatic external fun renderGpu(value: Int)
+    @JvmStatic external fun beginSettingsBatch()
+    @JvmStatic external fun endSettingsBatch()
+    @JvmStatic external fun setSetting(section: String, key: String, type: String, value: String)
+    @JvmStatic external fun getSetting(section: String, key: String, type: String): String?
+    @JvmStatic external fun setFrameSkip(frames: Int)
+    @JvmStatic external fun setFrameLimitEnabled(enabled: Boolean)
+    @JvmStatic external fun setTurboModeEnabled(enabled: Boolean)
+
     @JvmStatic external fun onNativeSurfaceCreated()
     @JvmStatic external fun onNativeSurfaceChanged(
         surface: Surface,
