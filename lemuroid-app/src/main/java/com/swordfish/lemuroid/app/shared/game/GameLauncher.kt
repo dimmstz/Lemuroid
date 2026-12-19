@@ -57,6 +57,12 @@ class GameLauncher(
                     return@launch
                 }
 
+                val coreConfig = if (isPs2 && useEmuCoreX) {
+                    null
+                } else {
+                    coresSelection.getCoreConfigForSystem(system)
+                }
+
                 withContext(Dispatchers.Main.immediate) {
                     if (useEmuCoreX) {
                         Timber.i("Launching PCSX2 through EmuCoreXActivity for ${game.fileName}")
@@ -68,14 +74,14 @@ class GameLauncher(
                             BaseGameActivity.REQUEST_PLAY_GAME,
                         )
                     } else {
-                        val coreConfig = kotlinx.coroutines.runBlocking {
-                            coresSelection.getCoreConfigForSystem(system)
+                        val selectedCoreConfig = checkNotNull(coreConfig) {
+                            "Libretro core configuration was not resolved for ${system.id.name}"
                         }
                         Timber.i(
-                            "Launching Libretro core=${coreConfig.coreID.coreName} " +
+                            "Launching Libretro core=${selectedCoreConfig.coreID.coreName} " +
                                 "for ${game.fileName}",
                         )
-                        BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
+                        BaseGameActivity.launchGame(activity, selectedCoreConfig, game, loadSave, leanback)
                     }
                 }
             } catch (error: Throwable) {
