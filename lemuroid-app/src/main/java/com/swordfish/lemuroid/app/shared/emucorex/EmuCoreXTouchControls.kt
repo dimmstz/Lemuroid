@@ -106,7 +106,7 @@ internal class EmuCoreXVirtualInput(
             val code = codes[index]
             val value = next[index]
             if (axisValues[code] != value) {
-                dispatch(code, value, value > 0)
+                dispatch(code, ((value * 255f) / 32767f).toInt(), value > 0)
                 axisValues[code] = value
             }
         }
