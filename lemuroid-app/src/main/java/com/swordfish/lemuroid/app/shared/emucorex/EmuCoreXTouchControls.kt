@@ -1,6 +1,8 @@
 package com.swordfish.lemuroid.app.shared.emucorex
 
 import android.view.KeyEvent
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -70,15 +72,35 @@ internal fun EmuCoreXTouchControls(
  * left 110..113 and right 120..123. Axis pressure is 0..255.
  */
 internal class EmuCoreXVirtualInput(
+    private val onMenuRequest: () -> Unit,
     private val dispatch: (Int, Int, Boolean) -> Unit,
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var menuLongPressTriggered = false
+    private val menuLongPress = Runnable {
+        menuLongPressTriggered = true
+        onMenuRequest()
+    }
     private val heldDpadKeys = mutableSetOf<Int>()
     private val axisValues = mutableMapOf<Int, Int>()
 
     fun handle(events: List<InputEvent>) {
         events.forEach { event ->
             when (event) {
-                is InputEvent.Button -> dispatch(event.id, 0, event.pressed)
+                is InputEvent.Button -> {
+                    if (event.id == KeyEvent.KEYCODE_BUTTON_MODE) {
+                        if (event.pressed) {
+                            menuLongPressTriggered = false
+                            mainHandler.removeCallbacks(menuLongPress)
+                            mainHandler.postDelayed(menuLongPress, 500L)
+                        } else {
+                            mainHandler.removeCallbacks(menuLongPress)
+                            if (!menuLongPressTriggered) dispatch(event.id, 0, false)
+                        }
+                    } else {
+                        dispatch(event.id, 0, event.pressed)
+                    }
+                }
                 is InputEvent.DiscreteDirection ->
                     updateDpad(event.direction.x, event.direction.y)
                 is InputEvent.ContinuousDirection ->
@@ -88,6 +110,8 @@ internal class EmuCoreXVirtualInput(
     }
 
     fun releaseAll() {
+        mainHandler.removeCallbacks(menuLongPress)
+        menuLongPressTriggered = false
         heldDpadKeys.toList().forEach { dispatch(it, 0, false) }
         heldDpadKeys.clear()
         axisValues.keys.toList().forEach { code -> dispatch(code, 0, false) }
