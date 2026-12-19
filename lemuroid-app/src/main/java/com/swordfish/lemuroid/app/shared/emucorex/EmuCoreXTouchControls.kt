@@ -35,8 +35,8 @@ internal fun EmuCoreXTouchControls(
             val leftModifier = Modifier.weight(1f).fillMaxHeight()
             val rightModifier = Modifier.weight(1f).fillMaxHeight()
             with(padKitScope) {
-                controller.leftComposable(leftModifier, settings)
-                controller.rightComposable(rightModifier, settings)
+                controller.leftComposable(padKitScope, leftModifier, settings)
+                controller.rightComposable(padKitScope, rightModifier, settings)
             }
         }
     }
