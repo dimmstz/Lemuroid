@@ -5,10 +5,10 @@ import android.content.Intent
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.emucorex.EmuCoreXActivity
 import com.swordfish.lemuroid.app.shared.emucorex.EmuCoreXRuntime
-import com.swordfish.lemuroid.app.shared.emucorex.EmuCoreXSettings
 import com.swordfish.lemuroid.app.shared.main.GameLaunchTaskHandler
 import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.lib.core.CoresSelection
+import com.swordfish.lemuroid.lib.library.CoreID
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -40,12 +40,13 @@ class GameLauncher(
                 val system = GameSystem.findById(game.systemId)
                 gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
 
-                val isPs2 = system.id == SystemID.PS2
-                val enginePackaged = isPs2 && EmuCoreXRuntime.isPackaged(activity)
-                val useEmuCoreX = isPs2 && EmuCoreXSettings.isEnabled(activity)
+                val selectedCoreConfig = coresSelection.getCoreConfigForSystem(system)
+                val selectedCoreID = selectedCoreConfig.coreID
+                val useEmuCoreX = system.id == SystemID.PS2 && selectedCoreID == CoreID.PCSX2
+                val enginePackaged = useEmuCoreX && EmuCoreXRuntime.isPackaged(activity)
                 Timber.i(
                     "Game routing: game=${game.fileName}, system=${system.id.name}, " +
-                        "enginePackaged=$enginePackaged, emuCoreXEnabled=$useEmuCoreX, " +
+                        "coreID=${selectedCoreID.coreName}, enginePackaged=$enginePackaged, " +
                         "destination=${if (useEmuCoreX) "EmuCoreXActivity/PCSX2" else "Libretro"}",
                 )
 
@@ -55,12 +56,6 @@ class GameLauncher(
                     }
                     Timber.e("PCSX2 was selected but its native libraries/resources are not packaged")
                     return@launch
-                }
-
-                val coreConfig = if (isPs2 && useEmuCoreX) {
-                    null
-                } else {
-                    coresSelection.getCoreConfigForSystem(system)
                 }
 
                 withContext(Dispatchers.Main.immediate) {
@@ -74,11 +69,8 @@ class GameLauncher(
                             BaseGameActivity.REQUEST_PLAY_GAME,
                         )
                     } else {
-                        val selectedCoreConfig = checkNotNull(coreConfig) {
-                            "Libretro core configuration was not resolved for ${system.id.name}"
-                        }
                         Timber.i(
-                            "Launching Libretro core=${selectedCoreConfig.coreID.coreName} " +
+                            "Launching Libretro core=${selectedCoreID.coreName} " +
                                 "for ${game.fileName}",
                         )
                         BaseGameActivity.launchGame(activity, selectedCoreConfig, game, loadSave, leanback)
