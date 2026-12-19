@@ -39,6 +39,7 @@ internal object EmuCoreXSettings {
             NativeApp.renderGpu(p.getInt("renderer", 14))
             NativeApp.renderUpscalemultiplier(p.getFloat("resolution", 1.0f))
             NativeApp.setAspectRatio(p.getInt("aspect_ratio", 1))
+            setBool("EmuCore", "EnableWideScreenPatches", p.getBoolean("widescreen_patches", true))
             setBool("EmuCore/GS", "VsyncEnable", p.getBoolean("vsync", true))
             setInt("EmuCore/GS", "MaxAnisotropy", p.getInt("anisotropy", 0))
             setInt("EmuCore/GS", "TextureFiltering", p.getInt("texture_filtering", 2))
@@ -96,6 +97,7 @@ internal fun EmuCoreXSettingsScreen() {
     var renderer by remember { mutableStateOf(prefs.getInt("renderer", 14).toString()) }
     var resolution by remember { mutableStateOf(prefs.getFloat("resolution", 1.0f).toString()) }
     var aspect by remember { mutableStateOf(prefs.getInt("aspect_ratio", 1).toString()) }
+    var widescreenPatches by remember { mutableStateOf(prefs.getBoolean("widescreen_patches", true)) }
     var frameSkip by remember { mutableStateOf(prefs.getInt("frame_skip", 0).toString()) }
     var anisotropy by remember { mutableStateOf(prefs.getInt("anisotropy", 0).toString()) }
     var textureFiltering by remember { mutableStateOf(prefs.getInt("texture_filtering", 2).toString()) }
@@ -120,7 +122,7 @@ internal fun EmuCoreXSettingsScreen() {
     val maxScale = remember(rendererValue) {
         runCatching { NativeApp.getMaxUpscaleMultiplier(rendererValue) }.getOrDefault(1).coerceAtLeast(1)
     }
-    val resolutionChoices = listOf("1.0", "1.5", "2.0", "3.0", "4.0", "5.0", "6.0", "8.0")
+    val resolutionChoices = listOf("0.5", "0.75", "1.0", "1.5", "2.0", "3.0", "4.0", "5.0", "6.0", "8.0")
         .filter { it.toFloat() <= maxScale.toFloat() }
         .ifEmpty { listOf("1.0") }
 
@@ -152,11 +154,16 @@ internal fun EmuCoreXSettingsScreen() {
             EmuCoreXSettings.applySavedAfterEdit(context)
         }
         SettingsDropdown("Proporção da tela", aspect, listOf(
-            PCSX2Choice("Esticar", "0"), PCSX2Choice("Automática", "1"),
+            PCSX2Choice("Esticar", "0"), PCSX2Choice("Widescreen (automática)", "1"),
             PCSX2Choice("4:3", "2"), PCSX2Choice("16:9", "3"), PCSX2Choice("10:7", "4"),
         )) {
             aspect = it
             EmuCoreXSettings.saveInt(context, "aspect_ratio", it.toInt())
+            EmuCoreXSettings.applySavedAfterEdit(context)
+        }
+        SettingsSwitch("Patches widescreen para jogos compatíveis", widescreenPatches) {
+            widescreenPatches = it
+            EmuCoreXSettings.saveBoolean(context, "widescreen_patches", it)
             EmuCoreXSettings.applySavedAfterEdit(context)
         }
         SettingsDropdown("Pulos de quadros", frameSkip, (0..4).map {
