@@ -34,11 +34,11 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     private val nativeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val virtualInput by lazy {
-        EmuCoreXVirtualInput { keyCode, pressed ->
+        EmuCoreXVirtualInput { index, range, pressed ->
             if (bootRequested && !destroyed) {
                 nativeExecutor.execute {
-                    runCatching { NativeApp.onHostKeyEvent(keyCode, pressed) }
-                        .onFailure { Log.e(tag, "Virtual input dispatch failed", it) }
+                    runCatching { NativeApp.setPadButton(0, index, range, pressed) }
+                        .onFailure { Log.e(tag, "Virtual pad input dispatch failed", it) }
                 }
             }
         }
