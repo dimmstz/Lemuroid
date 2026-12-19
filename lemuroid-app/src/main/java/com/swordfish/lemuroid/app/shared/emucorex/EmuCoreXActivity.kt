@@ -226,6 +226,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     override fun onResume() {
         super.onResume()
+        autoSaveQueued = false
         if (bootRequested && !destroyed) {
             nativeExecutor.execute { runCatching { NativeApp.resume() } }
         }
