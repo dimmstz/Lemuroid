@@ -95,7 +95,7 @@ internal class EmuCoreXVirtualInput(
                             mainHandler.postDelayed(menuLongPress, 500L)
                         } else {
                             mainHandler.removeCallbacks(menuLongPress)
-                            if (!menuLongPressTriggered) dispatch(event.id, 0, false)
+                            // The menu control is a gesture, not a native PS2 pad button.
                         }
                     } else {
                         dispatch(event.id, 0, event.pressed)
