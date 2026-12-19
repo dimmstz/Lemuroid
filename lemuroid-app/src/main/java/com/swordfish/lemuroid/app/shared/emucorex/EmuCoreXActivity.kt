@@ -19,6 +19,10 @@ import androidx.activity.OnBackPressedCallback
 import com.sbro.emucorex.core.NativeApp
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
+import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.storage.DirectoriesManager
 import java.io.File
@@ -34,7 +38,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     private val nativeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val virtualInput by lazy {
-        EmuCoreXVirtualInput { index, range, pressed ->
+        EmuCoreXVirtualInput(onMenuRequest = { openGameMenu() }) { index, range, pressed ->
             if (bootRequested && !destroyed) {
                 nativeExecutor.execute {
                     runCatching { NativeApp.setPadButton(0, index, range, pressed) }
@@ -46,6 +50,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     private val startGameTime = System.currentTimeMillis()
     private val tag = "EmuCoreXActivity"
     private lateinit var game: Game
+    private lateinit var systemCoreConfig: SystemCoreConfig
     private var shouldLoadAutoSave = false
     private lateinit var surfaceView: SurfaceView
     private var gameDescriptor: ParcelFileDescriptor? = null
@@ -60,6 +65,11 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shouldLoadAutoSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
+        systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as? SystemCoreConfig ?: run {
+            setResult(Activity.RESULT_CANCELED)
+            finish()
+            return
+        }
         game = intent.getSerializableExtra(EXTRA_GAME) as? Game ?: run {
             setResult(Activity.RESULT_CANCELED)
             finish()
@@ -233,6 +243,10 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.repeatCount == 0) finishSuccessfully()
+            return true
+        }
         // Hardware volume keys belong to Android's audio stream, not the PS2 pad.
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
@@ -247,6 +261,7 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) return true
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
@@ -317,6 +332,34 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
         }
     }
 
+
+    private fun openGameMenu() {
+        if (isFinishing || destroyed || fatalError != null || !bootRequested) return
+        val menuIntent = Intent(this, GameMenuActivity::class.java).apply {
+            putExtra(GameMenuContract.EXTRA_CORE_OPTIONS, emptyArray<com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption>())
+            putExtra(GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, emptyArray<com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption>())
+            putExtra(GameMenuContract.EXTRA_GAME, game)
+            putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
+            putExtra(GameMenuContract.EXTRA_AUDIO_ENABLED, true)
+            putExtra(GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, false)
+            putExtra(GameMenuContract.EXTRA_FAST_FORWARD, false)
+            putExtra(GameMenuContract.EXTRA_DISKS, 0)
+            putExtra(GameMenuContract.EXTRA_CURRENT_DISK, 0)
+            putExtra(GameMenuContract.EXTRA_CURRENT_TILT_CONFIG, TiltConfiguration.Disabled)
+            putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, emptyArray<TiltConfiguration>())
+        }
+        startActivityForResult(menuIntent, BaseGameActivity.DIALOG_REQUEST)
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != BaseGameActivity.DIALOG_REQUEST || resultCode != Activity.RESULT_OK) return
+        if (data?.getBooleanExtra(GameMenuContract.RESULT_QUIT, false) == true) {
+            finishSuccessfully()
+        }
+    }
+
     private fun finishSuccessfully() {
         if (isFinishing || fatalError != null) return
         setResult(
@@ -333,5 +376,6 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
     companion object {
         const val EXTRA_GAME = "com.swordfish.lemuroid.extra.EMUCOREX_GAME"
         const val EXTRA_LOAD_SAVE = "com.swordfish.lemuroid.extra.EMUCOREX_LOAD_SAVE"
+        const val EXTRA_SYSTEM_CORE_CONFIG = "com.swordfish.lemuroid.extra.EMUCOREX_SYSTEM_CORE_CONFIG"
     }
 }
