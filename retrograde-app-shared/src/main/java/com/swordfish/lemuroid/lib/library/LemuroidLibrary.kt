@@ -272,9 +272,9 @@ class LemuroidLibrary(
     }
 
     private fun cleanUp(startedAtMs: Long) {
-        kotlin.runCatching {
-            removeDeletedBios(startedAtMs)
-        }
+        // BIOS files are user-managed system assets. A SAF root can change between
+        // scans, so absence from one scan is not evidence that a BIOS was deleted.
+        // Never prune BIOS automatically during ROM-library cleanup.
         kotlin.runCatching {
             removeDeletedGames(startedAtMs)
         }
