@@ -44,6 +44,11 @@ enum class GameMenuRoute(
         titleId = R.string.game_menu_settings,
         parent = HOME,
     ),
+    PCSX2_SETTINGS(
+        route = "pcsx2_settings",
+        titleId = R.string.game_menu_settings,
+        parent = HOME,
+    ),
     ;
 
     fun canGoBack(): Boolean {
