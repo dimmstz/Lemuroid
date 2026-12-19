@@ -78,8 +78,6 @@ class CoreUpdaterImpl(
     }
 
     private suspend fun downloadCoreFromGithub(coreID: CoreID): File {
-        Timber.i("Downloading core $coreID from github")
-
         val mainCoresDirectory = directoriesManager.getCoresDirectory()
         val coresDirectory =
             File(mainCoresDirectory, CORES_VERSION).apply {
@@ -89,9 +87,13 @@ class CoreUpdaterImpl(
         val libFileName = coreID.libretroFileName
         val destFile = File(coresDirectory, libFileName)
 
-        if (destFile.exists()) {
+        if (destFile.isFile && destFile.length() > 0L) {
+            Timber.i("Core already installed; skipping download: $coreID (" + destFile.length() + " bytes)")
             return destFile
         }
+        if (destFile.exists()) destFile.safeDelete()
+
+        Timber.i("Downloading core $coreID from github")
 
         runCatching {
             deleteOutdatedCores(mainCoresDirectory, CORES_VERSION)
