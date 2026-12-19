@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.weight
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import com.swordfish.touchinput.radial.layouts.PSXLeft
 import com.swordfish.touchinput.radial.layouts.PSXRight
