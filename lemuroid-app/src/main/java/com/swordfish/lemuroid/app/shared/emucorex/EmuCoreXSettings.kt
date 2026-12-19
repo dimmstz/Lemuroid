@@ -135,7 +135,10 @@ internal fun EmuCoreXSettingsScreen() {
             renderer = it
             EmuCoreXSettings.saveInt(context, "renderer", it.toInt())
             EmuCoreXSettings.applySavedAfterEdit(context)
-            if (resolution.toFloatOrNull()?.let { value -> value > maxScale.toFloat() } == true) {
+            val selectedRendererMax = runCatching {
+                NativeApp.getMaxUpscaleMultiplier(it.toInt())
+            }.getOrDefault(1).coerceAtLeast(1)
+            if (resolution.toFloatOrNull()?.let { value -> value > selectedRendererMax.toFloat() } == true) {
                 resolution = "1.0"
                 EmuCoreXSettings.saveFloat(context, "resolution", 1.0f)
                 EmuCoreXSettings.applySavedAfterEdit(context)
