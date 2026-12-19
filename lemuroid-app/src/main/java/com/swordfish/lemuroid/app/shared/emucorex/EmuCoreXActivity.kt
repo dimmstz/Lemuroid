@@ -18,6 +18,7 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import com.sbro.emucorex.core.NativeApp
 import com.swordfish.lemuroid.app.shared.ImmersiveActivity
+import com.swordfish.lemuroid.app.mobile.feature.game.GameService
 import com.swordfish.lemuroid.app.shared.game.BaseGameActivity
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
@@ -64,6 +65,8 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Match BaseGameActivity: keep the game process lifecycle under GameService.
+        GameService.startService(applicationContext, intent)
         shouldLoadAutoSave = intent.getBooleanExtra(EXTRA_LOAD_SAVE, false)
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as? SystemCoreConfig ?: run {
             setResult(Activity.RESULT_CANCELED)
@@ -280,18 +283,31 @@ class EmuCoreXActivity : ImmersiveActivity(), SurfaceHolder.Callback {
         destroyed = true
         val shutdown = nativeExecutor.submit {
             try {
+                // Persist the final game state before detaching the surface or shutting down PCSX2.
+                if (bootRequested && runCatching { NativeApp.hasValidVm() }.getOrDefault(false)) {
+                    val saved = runCatching { NativeApp.saveStateToSlot(0) }.getOrDefault(false)
+                    Log.i(tag, "Final automatic save slot=0 before shutdown result=$saved")
+                }
                 if (nativeSurfaceCreated && !nativeSurfaceDestroyed) {
                     runCatching { NativeApp.onNativeSurfaceDestroyed(surfaceGeneration) }
                     nativeSurfaceDestroyed = true
                 }
                 runCatching { NativeApp.shutdown() }
+                    .onFailure { Log.e(tag, "Native PCSX2 shutdown failed", it) }
             } finally {
                 runCatching { gameDescriptor?.close() }
                 gameDescriptor = null
             }
         }
         nativeExecutor.shutdown()
-        runCatching { shutdown.get(15, TimeUnit.SECONDS) }
+        try {
+            // Do not ask GameService to terminate the :game process until native cleanup has completed.
+            shutdown.get(30, TimeUnit.SECONDS)
+        } catch (error: Exception) {
+            Log.e(tag, "Timed out waiting for PCSX2 shutdown; requesting game-process termination", error)
+        } finally {
+            GameService.requestTermination()
+        }
         super.onDestroy()
     }
 
