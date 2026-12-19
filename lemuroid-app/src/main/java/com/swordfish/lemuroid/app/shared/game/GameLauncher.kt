@@ -65,6 +65,7 @@ class GameLauncher(
                             Intent(activity, EmuCoreXActivity::class.java).apply {
                                 putExtra(EmuCoreXActivity.EXTRA_GAME, game)
                                 putExtra(EmuCoreXActivity.EXTRA_LOAD_SAVE, loadSave)
+                                putExtra(EmuCoreXActivity.EXTRA_SYSTEM_CORE_CONFIG, selectedCoreConfig)
                             },
                             BaseGameActivity.REQUEST_PLAY_GAME,
                         )
