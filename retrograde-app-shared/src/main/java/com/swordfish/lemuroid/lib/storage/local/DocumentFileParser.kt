@@ -19,7 +19,28 @@ object DocumentFileParser {
         context: Context,
         baseStorageFile: BaseStorageFile,
     ): StorageFile {
-        return if (baseStorageFile.extension == "zip") {
+        val fileName = baseStorageFile.name.lowercase()
+        val pathSegments = baseStorageFile.path.orEmpty()
+            .replace('\\', '/')
+            .lowercase()
+            .split('/')
+        val isExcludedArchive =
+            fileName.endsWith(".adpkg.zip") ||
+                (fileName.startsWith("firmware") && fileName.endsWith(".zip")) ||
+                pathSegments.any { it == "drivers" || it == "turnip" }
+        if (isExcludedArchive) {
+            Timber.i("Skipping non-game archive before ZIP inspection: " + baseStorageFile.name)
+            return StorageFile(
+                baseStorageFile.name,
+                baseStorageFile.size,
+                null,
+                null,
+                baseStorageFile.uri,
+                baseStorageFile.path ?: baseStorageFile.uri.path,
+                null,
+            )
+        }
+        return if (baseStorageFile.extension.equals("zip", ignoreCase = true)) {
             Timber.d("Detected zip file. ${baseStorageFile.name}")
             parseZipFile(context, baseStorageFile)
         } else {
@@ -52,7 +73,11 @@ object DocumentFileParser {
     ): StorageFile {
         Timber.d("Processing zipped entry: ${entry.name}")
 
-        val diskInfo = SerialScanner.extractInfo(entry.name, zipInputStream)
+        val diskInfo = SerialScanner.extractInfo(
+            entry.name,
+            zipInputStream,
+            expectedSystem = systemHintFromPath(baseStorageFile.path),
+        )
 
         return StorageFile(
             entry.name,
@@ -71,7 +96,13 @@ object DocumentFileParser {
     ): StorageFile {
         val diskInfo =
             context.contentResolver.openInputStream(baseStorageFile.uri)
-                ?.let { inputStream -> SerialScanner.extractInfo(baseStorageFile.name, inputStream) }
+                ?.let { inputStream ->
+                    SerialScanner.extractInfo(
+                        baseStorageFile.name,
+                        inputStream,
+                        expectedSystem = systemHintFromPath(baseStorageFile.path),
+                    )
+                }
 
         val crc32 =
             if (baseStorageFile.size < MAX_SIZE_CRC32 && diskInfo?.serial == null) {
@@ -91,6 +122,19 @@ object DocumentFileParser {
             baseStorageFile.path ?: baseStorageFile.uri.path,
             diskInfo?.systemID,
         )
+    }
+
+    private fun systemHintFromPath(path: String?): com.swordfish.lemuroid.lib.library.SystemID? {
+        val segments = path.orEmpty()
+            .replace('\\', '/')
+            .substringAfter(':', path.orEmpty())
+            .split('/')
+            .map { it.trim().lowercase() }
+        return if (segments.any { it == "ps2" || it == "playstation 2" || it == "playstation2" }) {
+            com.swordfish.lemuroid.lib.library.SystemID.PS2
+        } else {
+            null
+        }
     }
 
     /* Finds a zip entry which we assume is a game. Lemuroid only supports single archive games,
