@@ -29,8 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.core.NativeApp
 import com.swordfish.lemuroid.R
-import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
-import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 
 internal object EmuCoreXSettings {
     private const val PREFS = "pcsx2_runtime_settings"
@@ -45,6 +43,7 @@ internal object EmuCoreXSettings {
             NativeApp.setAspectRatio(p.getInt("aspect_ratio", 1))
             setBool("EmuCore", "EnableWideScreenPatches", p.getBoolean("widescreen_patches", true))
             setBool("EmuCore/GS", "VsyncEnable", p.getBoolean("vsync", true))
+            setBool("EmuCore/GS", "OsdShowFPS", p.getBoolean("show_fps", false))
             setInt("EmuCore/GS", "MaxAnisotropy", p.getInt("anisotropy", 0))
             setInt("EmuCore/GS", "TextureFiltering", p.getInt("texture_filtering", 2))
             setInt("EmuCore/GS", "AccurateBlendingUnit", p.getInt("blending", 1))
@@ -95,7 +94,7 @@ internal object EmuCoreXSettings {
 private data class PCSX2Choice(val label: String, val value: String)
 
 @Composable
-internal fun EmuCoreXSettingsScreen(fpsPreferenceKey: String) {
+internal fun EmuCoreXSettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pcsx2_runtime_settings", Context.MODE_PRIVATE) }
     var renderer by remember { mutableStateOf(prefs.getInt("renderer", 14).toString()) }
@@ -109,6 +108,7 @@ internal fun EmuCoreXSettingsScreen(fpsPreferenceKey: String) {
     var cycleRate by remember { mutableStateOf(prefs.getInt("cycle_rate", 0).toString()) }
     var cycleSkip by remember { mutableStateOf(prefs.getInt("cycle_skip", 0).toString()) }
     var vsync by remember { mutableStateOf(prefs.getBoolean("vsync", true)) }
+    var showFps by remember { mutableStateOf(prefs.getBoolean("show_fps", false)) }
     var mipmap by remember { mutableStateOf(prefs.getBoolean("mipmap", true)) }
     var hardwareMipmap by remember { mutableStateOf(prefs.getBoolean("hardware_mipmap", true)) }
     var fastBoot by remember { mutableStateOf(prefs.getBoolean("fast_boot", true)) }
@@ -135,10 +135,11 @@ internal fun EmuCoreXSettingsScreen(fpsPreferenceKey: String) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         SettingsSectionTitle(stringResource(R.string.game_menu_performance))
-        LemuroidSettingsSwitch(
-            state = booleanPreferenceState(fpsPreferenceKey, false),
-            title = { Text(stringResource(R.string.game_menu_fps_overlay)) },
-        )
+        SettingsSwitch(stringResource(R.string.game_menu_fps_overlay), showFps) {
+            showFps = it
+            EmuCoreXSettings.saveBoolean(context, "show_fps", it)
+            EmuCoreXSettings.applySavedAfterEdit(context)
+        }
 
         SettingsSectionTitle("Vídeo e gráficos")
         SettingsDropdown("Renderizador", renderer, listOf(
