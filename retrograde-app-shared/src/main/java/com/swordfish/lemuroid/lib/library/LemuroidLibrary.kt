@@ -310,9 +310,17 @@ class LemuroidLibrary(
         // Prefer the system identified from the disc contents (e.g. BOOT2
         // for PS2). Metadata remains the fallback; folder names are not reliable
         // because PS1 and PS2 libraries are often mixed.
-        val gameSystem = storageFile.systemID?.let { detected ->
-            GameSystem.findById(detected.dbname)
-        } ?: metadataSystem
+        val gameSystem =
+            if (metadataSystem.id == SystemID.PS2) {
+                // The metadata provider constrains PS2-folder matches to PS2
+                // database entries. Keep that authoritative result if an old
+                // scanner heuristic still reports the shared PS1/PS2 signature.
+                metadataSystem
+            } else {
+                storageFile.systemID?.let { detected ->
+                    GameSystem.findById(detected.dbname)
+                } ?: metadataSystem
+            }
 
         // If the databased matched a data file (as with bin/cue) we force link the primary filename
         val fileName =
