@@ -105,7 +105,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             GameMetadata(
                 name = file.extensionlessName,
                 romName = file.name,
-                thumbnail = null,
+                thumbnail = computeCoverUrl(it, file.extensionlessName),
                 system = it.id.dbname,
                 developer = null,
             )
@@ -143,7 +143,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         return GameMetadata(
             name = file.extensionlessName,
             romName = file.name,
-            thumbnail = null,
+            thumbnail = computeCoverUrl(GameSystem.findById(file.systemID!!), file.extensionlessName),
             system = file.systemID!!.dbname,
             developer = null,
         )
@@ -161,7 +161,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
                 GameMetadata(
                     name = file.extensionlessName,
                     romName = file.name,
-                    thumbnail = null,
+                    thumbnail = computeCoverUrl(it, file.extensionlessName),
                     system = it.id.dbname,
                     developer = null,
                 )
