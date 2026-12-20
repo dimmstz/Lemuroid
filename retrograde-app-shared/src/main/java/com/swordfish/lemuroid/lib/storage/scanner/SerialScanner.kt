@@ -239,13 +239,13 @@ object SerialScanner {
      * The PS1 and PS2 volume labels are identical; SYSTEM.CNF distinguishes PS2.
      */
     private fun containsPs2BootMarkerInIso(inputStream: InputStream): Boolean {
-        inputStream.mark(Int.MAX_VALUE)
+        inputStream.mark(READ_BUFFER_SIZE)
         return try {
             val sectorSize = 2048
             var primaryVolumeDescriptor: ByteArray? = null
 
+            if (!skipFully(inputStream, 16L * sectorSize)) return false
             for (sector in 16..31) {
-                if (!skipFully(inputStream, sectorSize.toLong())) break
                 val descriptor = readExact(inputStream, sectorSize) ?: break
                 val identifier = String(descriptor, 1, 5, Charsets.US_ASCII)
                 if (identifier == "CD001" && descriptor[0].toInt() == 1) {
@@ -253,6 +253,7 @@ object SerialScanner {
                     break
                 }
                 if ((descriptor[0].toInt() and 0xFF) == 255) break
+                if (sector < 31 && !skipFully(inputStream, sectorSize.toLong())) break
             }
 
             val pvd = primaryVolumeDescriptor ?: return false
@@ -261,7 +262,7 @@ object SerialScanner {
 
             val rootExtent = readLittleEndianInt(pvd, rootRecordOffset + 2)
             val rootLength = readLittleEndianInt(pvd, rootRecordOffset + 10)
-            if (rootExtent < 0 || rootLength <= 0 || rootLength > 8 * 1024 * 1024) return false
+            if (rootExtent < 0 || rootLength <= 0 || rootLength > READ_BUFFER_SIZE / 2) return false
 
             inputStream.reset()
             if (!skipFully(inputStream, rootExtent.toLong() * sectorSize)) return false
