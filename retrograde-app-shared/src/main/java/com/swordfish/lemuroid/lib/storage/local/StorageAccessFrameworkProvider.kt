@@ -27,6 +27,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 class StorageAccessFrameworkProvider(private val context: Context) : StorageProvider {
     override val id: String = "access_framework"
@@ -165,6 +166,14 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         val isZipped = originalDocument.isZipped() && originalDocument.name != game.fileName
 
         return when {
+            isZipped && dataFiles.isEmpty() && game.systemId.equals("psx", ignoreCase = true) -> {
+                val cueSet = extractPlayStationCueSetFromZip(game, originalDocument)
+                if (cueSet.isNotEmpty()) {
+                    RomFiles.Standard(cueSet)
+                } else {
+                    getGameRomFilesZipped(game, originalDocument)
+                }
+            }
             isZipped && dataFiles.isEmpty() -> getGameRomFilesZipped(game, originalDocument)
             allowVirtualFiles -> getGameRomFilesVirtual(game, dataFiles)
             else -> getGameRomFilesStandard(game, dataFiles, originalDocument)
@@ -179,6 +188,101 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
         val gameEntry = getGameRomStandard(game, originalDocument)
         val dataEntries = dataFiles.map { getDataFileStandard(game, it) }
         return RomFiles.Standard(listOf(gameEntry) + dataEntries)
+    }
+
+    /**
+     * SAF archives are single documents, so the scanner cannot attach sibling CUE/BIN
+     * files as dataFiles. Rebuild a PS1 CUE set from the ZIP before launching the core.
+     */
+    private fun extractPlayStationCueSetFromZip(
+        game: Game,
+        originalDocument: DocumentFile,
+    ): List<File> {
+        val cacheDir = GameCacheUtils.getCacheDirectoryForGame(SAF_CACHE_SUBFOLDER, context, game)
+        cacheDir.mkdirs()
+
+        val markerFile = File(cacheDir, "${game.id}.psx-cue-set")
+        if (markerFile.isFile) {
+            val cachedNames = runCatching { markerFile.readLines() }.getOrDefault(emptyList())
+            val cachedFiles = cachedNames.map { File(cacheDir, it) }
+            if (cachedFiles.size >= 2 && cachedFiles.all { it.isFile && it.length() > 0L }) {
+                Timber.i("Using cached SAF PS1 CUE set: cue=%s, tracks=%d", cachedFiles.first().name, cachedFiles.size - 1)
+                return cachedFiles
+            }
+            markerFile.delete()
+        }
+
+        val archiveFile = File(cacheDir, "${game.id}.source.zip")
+        return try {
+            copyDocumentToCache(originalDocument.uri, archiveFile, originalDocument.length())
+            ZipFile(archiveFile).use { zip ->
+                val entries = zip.entries().asSequence().filterNot { it.isDirectory }.toList()
+                val targetName = game.fileName.substringAfterLast('/').substringAfterLast('\\\\')
+                val filePattern = Regex("""(?im)^\\s*FILE\\s+["']?([^"']+?)["']?\\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
+                val cueEntry =
+                    if (targetName.endsWith(".cue", ignoreCase = true)) {
+                        entries.firstOrNull { it.name.substringAfterLast('/').equals(targetName, ignoreCase = true) }
+                    } else {
+                        entries.firstOrNull { entry ->
+                            entry.name.endsWith(".cue", ignoreCase = true) &&
+                                zip.getInputStream(entry).bufferedReader().use { reader ->
+                                    filePattern.findAll(reader.readText()).any { match ->
+                                        match.groupValues[1].trim().substringAfterLast('/').substringAfterLast('\\\\')
+                                            .equals(targetName, ignoreCase = true)
+                                    }
+                                }
+                        }
+                    } ?: return@use emptyList()
+
+                val cueText = zip.getInputStream(cueEntry).bufferedReader().use { it.readText() }
+                val references = filePattern.findAll(cueText).map { it.groupValues[1].trim() }.toList()
+                if (references.isEmpty()) return@use emptyList()
+
+                val trackEntries = references.map { reference ->
+                    entries.firstOrNull { it.name.equals(reference, ignoreCase = true) }
+                        ?: entries.firstOrNull {
+                            it.name.substringAfterLast('/').substringAfterLast('\\\\')
+                                .equals(reference.substringAfterLast('/').substringAfterLast('\\\\'), ignoreCase = true)
+                        }
+                        ?: return@use emptyList()
+                }
+
+                val cueName = cueEntry.name.substringAfterLast('/')
+                val cueOutput = File(cacheDir, cueName)
+                val trackOutputs = trackEntries.map { File(cacheDir, it.name.substringAfterLast('/')) }
+                val rewrittenCue = filePattern.replace(cueText) { match ->
+                    val originalReference = match.groupValues[1].trim()
+                    match.value.replace(originalReference, originalReference.substringAfterLast('/').substringAfterLast('\\\\'))
+                }
+
+                val outputs = listOf(cueOutput) + trackOutputs
+                outputs.forEach { output ->
+                    if (output.exists() && !output.delete()) {
+                        throw IOException("Unable to replace cached PS1 archive entry: ${output.name}")
+                    }
+                }
+                cueOutput.writeText(rewrittenCue)
+                trackEntries.zip(trackOutputs).forEach { (entry, output) ->
+                    zip.getInputStream(entry).use { input ->
+                        output.outputStream().use { outputStream -> input.copyTo(outputStream) }
+                    }
+                }
+
+                val markerTemp = File(cacheDir, "${markerFile.name}.part")
+                markerTemp.writeText(outputs.joinToString("\\n") { it.name })
+                if (!markerTemp.renameTo(markerFile)) {
+                    markerTemp.delete()
+                    throw IOException("Unable to finalize cached PS1 CUE set")
+                }
+                Timber.i("SAF PS1 archive extracted as CUE set: cue=%s, tracks=%d", cueOutput.name, trackOutputs.size)
+                outputs
+            }
+        } catch (error: Exception) {
+            Timber.w(error, "Failed to extract PS1 CUE/BIN set from SAF ZIP")
+            emptyList()
+        } finally {
+            archiveFile.delete()
+        }
     }
 
     private fun getGameRomFilesZipped(
