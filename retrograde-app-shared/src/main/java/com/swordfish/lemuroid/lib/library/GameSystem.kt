@@ -788,7 +788,10 @@ data class GameSystem(
                     supportedExtensions = listOf("iso", "pbp", "chd", "cue", "m3u"),
                     scanOptions =
                         ScanOptions(
-                            scanByFilename = false,
+                            // PlayStation images share extensions with PS2. Also
+                            // search by filename so valid games outside a folder
+                            // literally named "PSX" are not silently skipped.
+                            scanByFilename = true,
                             scanByUniqueExtension = false,
                             scanByPathAndSupportedExtensions = true,
                         ),
@@ -876,7 +879,10 @@ data class GameSystem(
                         ),
                     scanOptions =
                         ScanOptions(
-                            scanByFilename = false,
+                            // Search PS2 candidates across the selected library,
+                            // not only in a directory named "PS2". The disc scanner
+                            // validates the actual system before metadata is saved.
+                            scanByFilename = true,
                             scanByUniqueExtension = false,
                             scanByPathAndSupportedExtensions = true,
                         ),
