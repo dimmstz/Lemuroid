@@ -262,4 +262,6 @@
     <string name="tilt_configuration_buttons_l1_r1">L1 - R1</string>
     <string name="tilt_configuration_buttons_l2_r2">L2 - R2</string>
 
+    <string name="game_menu_fps_overlay">FPS overlay</string>
+    <string name="game_menu_performance">Performance</string>
 </resources>
