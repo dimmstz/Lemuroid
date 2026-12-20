@@ -167,7 +167,7 @@ object SerialScanner {
         openedStream.mark(READ_BUFFER_SIZE)
         val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
         openedStream.reset()
-        val playStationSystemInIso = detectPlayStationSystemInIso(openedStream)
+        val playStationSystemFromDisc = detectPlayStationSystemFromDiscImage(openedStream)
         openedStream.reset()
 
         val headerText = String(header, Charsets.US_ASCII)
@@ -182,7 +182,7 @@ object SerialScanner {
         val signatureSystem =
             when {
                 // SYSTEM.CNF is the authoritative distinction between PS1 BOOT and PS2 BOOT2.
-                playStationSystemInIso != null -> playStationSystemInIso
+                playStationSystemFromDisc != null -> playStationSystemFromDisc
 
                 // The PLAYSTATION volume label is shared by PS1 and PS2.
                 // Only classify as PS1 when a valid PS1 serial is present;
@@ -239,7 +239,7 @@ object SerialScanner {
      * Supports cooked 2048-byte ISO sectors and raw 2352-byte BIN sectors.
      * BOOT2 identifies PS2; BOOT identifies PS1.
      */
-    private fun detectPlayStationSystemInIso(inputStream: InputStream): SystemID? {
+    private fun detectPlayStationSystemFromDiscImage(inputStream: InputStream): SystemID? {
         inputStream.mark(READ_BUFFER_SIZE)
         return try {
             for ((sectorSize, dataOffset) in listOf(2048 to 0, 2352 to 16)) {
