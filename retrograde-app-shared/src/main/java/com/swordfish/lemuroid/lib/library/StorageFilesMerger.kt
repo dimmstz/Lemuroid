@@ -5,6 +5,7 @@ import com.swordfish.lemuroid.common.files.readLines
 import com.swordfish.lemuroid.lib.storage.BaseStorageFile
 import com.swordfish.lemuroid.lib.storage.GroupedStorageFiles
 import com.swordfish.lemuroid.lib.storage.StorageProvider
+import java.util.Locale
 
 object StorageFilesMerger {
     /** Merge files which belong to the same game. This includes bin/cue files and m3u playlists.*/
@@ -88,7 +89,8 @@ object StorageFilesMerger {
             .filter { it.extension == "cue" }
             .forEach {
                 val requestedFileNames = extractBinFiles(storageProvider, it.uri).toSet()
-                val givenFileNames = allFiles[it]?.map { it.name }?.toSet() ?: setOf()
+                val givenFileNames =
+                    allFiles[it]?.map { normalizeCueFileName(it.name) }?.toSet() ?: setOf()
 
                 if (requestedFileNames != givenFileNames) toBeRemoved.add(it)
             }
@@ -110,7 +112,7 @@ object StorageFilesMerger {
 
                 val binFiles =
                     allFiles
-                        .filter { it.key.name in requestedBinFiles }
+                        .filter { normalizeCueFileName(it.key.name) in requestedBinFiles }
 
                 allFiles[cueFile] = (allFiles[cueFile] ?: listOf()) +
                     binFiles.flatMap {
@@ -128,8 +130,26 @@ object StorageFilesMerger {
     ): List<String> {
         return runCatching {
             storageProvider.getInputStream(uri)?.readLines()
-                ?.mapNotNull { Regex("FILE \"(.*)\"").find(it)?.groupValues?.get(1) }
+                ?.mapNotNull { line ->
+                    val match = CUE_FILE_REGEX.find(line) ?: return@mapNotNull null
+                    normalizeCueFileName(match.groupValues[1].ifBlank { match.groupValues[2] })
+                }
                 ?: listOf()
         }.getOrDefault(listOf())
     }
+
+    /**
+     * Cue sheets may use different casing and may reference files through
+     * relative subdirectories. StorageProvider exposes referenced disc files
+     * by display name, so compare normalized basenames.
+     */
+    private fun normalizeCueFileName(fileName: String): String =
+        fileName
+            .trim()
+            .replace('\\', '/')
+            .substringAfterLast('/')
+            .lowercase(Locale.ROOT)
+
+    private val CUE_FILE_REGEX =
+        Regex("""(?i)^\s*FILE\s+(?:"([^"]+)"|(\S+))\s+\S+\s*$""")
 }
