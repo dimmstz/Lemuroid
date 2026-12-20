@@ -188,7 +188,7 @@ object SerialScanner {
                 hasPlayStationVolumeSignature -> {
                     val hasPsxSerial =
                         PSX_BASE_SERIALS.any { prefix ->
-                            Regex("""(?i)\\b${Regex.escape(prefix)}[-_]?\\d{3,}""")
+                            Regex("""(?i)\b${Regex.escape(prefix)}[-_]?\d{3,}""")
                                 .containsMatchIn(headerText)
                         }
                     if (hasPsxSerial) SystemID.PSX else expectedSystem
