@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -82,6 +84,31 @@ class GameViewModelRetroGameView(
     fun getGameState(): Flow<GameState> {
         return gameState.debounce(200)
     }
+
+    /**
+     * Counts actual rendered frames and emits a smoothed one-second FPS value.
+     * This is frontend-side, so it works consistently across different libretro cores.
+     */
+    fun getFpsFlow(): Flow<Int> =
+        flow {
+            val view = retroGameViewFlow.filterNotNull().first()
+            var frames = 0
+            var windowStartedAt = SystemClock.elapsedRealtime()
+
+            view.getGLRetroEvents()
+                .filterIsInstance<GLRetroView.GLRetroEvents.FrameRendered>()
+                .collect {
+                    frames++
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = now - windowStartedAt
+                    if (elapsed >= 1_000L) {
+                        emit(((frames * 1_000L) / elapsed).toInt())
+                        frames = 0
+                        windowStartedAt = now
+                    }
+                }
+        }
+
 
     suspend fun initialize(
         applicationContext: Context,
