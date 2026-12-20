@@ -263,6 +263,7 @@ object SerialScanner {
             val rootExtent = readLittleEndianInt(pvd, rootRecordOffset + 2)
             val rootLength = readLittleEndianInt(pvd, rootRecordOffset + 10)
             if (rootExtent < 0 || rootLength <= 0 || rootLength > READ_BUFFER_SIZE / 2) return false
+            if (rootExtent.toLong() * sectorSize + rootLength > READ_BUFFER_SIZE) return false
 
             inputStream.reset()
             if (!skipFully(inputStream, rootExtent.toLong() * sectorSize)) return false
@@ -295,6 +296,7 @@ object SerialScanner {
 
             val extent = systemCnfExtent ?: return false
             if (extent < 0 || systemCnfLength <= 0 || systemCnfLength > 64 * 1024) return false
+            if (extent.toLong() * sectorSize + systemCnfLength > READ_BUFFER_SIZE) return false
 
             inputStream.reset()
             if (!skipFully(inputStream, extent.toLong() * sectorSize)) return false
