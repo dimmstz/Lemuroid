@@ -170,20 +170,39 @@ object SerialScanner {
 
         val headerText = String(header, Charsets.US_ASCII)
         // PS2 discs identify their executable with BOOT2 in SYSTEM.CNF.
-        val signatureSystem =
-            if (headerText.contains("BOOT2", ignoreCase = true)) {
-                SystemID.PS2
-            } else {
-                MAGIC_NUMBERS
-                    .firstOrNull {
-                        header.size >= it.offset + it.numbers.size &&
-                            header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
-                    }
-                    ?.systemID
+        val hasPlayStationVolumeSignature =
+            MAGIC_NUMBERS.any {
+                it.systemID == SystemID.PSX &&
+                    header.size >= it.offset + it.numbers.size &&
+                    header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
             }
 
-        // A real disc signature always wins. The folder hint is only a fallback
-        // for unusual PS2 images whose SYSTEM.CNF is not readable in this header.
+        val signatureSystem =
+            when {
+                // BOOT2 is the decisive marker for a PlayStation 2 disc.
+                headerText.contains("BOOT2", ignoreCase = true) -> SystemID.PS2
+
+                // The PLAYSTATION volume label is shared by PS1 and PS2.
+                // Only classify as PS1 when a valid PS1 serial is present;
+                // otherwise preserve a known folder hint or leave it unknown.
+                hasPlayStationVolumeSignature -> {
+                    val psxSerial = extractInfoForPSX(openedStream).serial
+                    openedStream.reset()
+                    if (psxSerial != null) SystemID.PSX else expectedSystem
+                }
+
+                else ->
+                    MAGIC_NUMBERS
+                        .firstOrNull {
+                            it.systemID != SystemID.PSX &&
+                                header.size >= it.offset + it.numbers.size &&
+                                header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
+                        }
+                        ?.systemID
+            }
+
+        // Do not turn an ambiguous PlayStation volume label into PS1.
+        // A path hint is used only when the disc itself lacks a decisive marker.
         val detectedSystem = signatureSystem ?: expectedSystem
 
         Timber.d("SystemID detected via disc signature: $detectedSystem")
