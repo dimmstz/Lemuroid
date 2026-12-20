@@ -6,9 +6,12 @@ import androidx.leanback.preference.LeanbackPreferenceFragmentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
+import androidx.preference.PreferenceCategory
+import androidx.preference.SwitchPreference
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
+import com.swordfish.lemuroid.app.shared.settings.FpsOverlaySettings
 import com.swordfish.lemuroid.app.shared.gamemenu.GameMenuHelper
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.coroutines.launchOnState
@@ -83,6 +86,25 @@ class TVGameMenuFragment(
             coreOptions.toList(),
             advancedCoreOptions.toList(),
         )
+
+        val fpsCategory =
+            PreferenceCategory(requireContext()).apply {
+                title = getString(R.string.game_menu_performance)
+                isIconSpaceReserved = false
+            }
+        coreOptionsScreen.addPreference(fpsCategory)
+
+        val fpsKey = FpsOverlaySettings.preferenceKey(game.systemId, systemCoreConfig.coreID.name)
+        val fpsPreference =
+            SwitchPreference(requireContext()).apply {
+                key = fpsKey
+                title = getString(R.string.game_menu_fps_overlay)
+                setDefaultValue(false)
+                isChecked = SharedPreferencesHelper.getSharedPreferences(requireContext())
+                    .getBoolean(fpsKey, false)
+                isIconSpaceReserved = false
+            }
+        fpsCategory.addPreference(fpsPreference)
 
         CoreOptionsPreferenceHelper.addControllers(
             coreOptionsScreen,
