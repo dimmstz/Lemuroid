@@ -49,7 +49,6 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesV
 import com.swordfish.lemuroid.app.mobile.shared.compose.ui.AppTheme
 import com.swordfish.lemuroid.app.shared.GameMenuContract
 import com.swordfish.lemuroid.app.shared.emucorex.EmuCoreXSettingsScreen
-import com.swordfish.lemuroid.app.shared.settings.FpsOverlaySettings
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.common.kotlin.serializable
@@ -221,12 +220,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         )
                     }
                     composable(GameMenuRoute.PCSX2_SETTINGS) {
-                        EmuCoreXSettingsScreen(
-                            FpsOverlaySettings.preferenceKey(
-                                gameMenuRequest.game.systemId,
-                                gameMenuRequest.coreConfig.coreID.name,
-                            ),
-                        )
+                        EmuCoreXSettingsScreen()
                     }
                     composable(GameMenuRoute.OPTIONS) {
                         GameMenuCoreOptionsScreen(
