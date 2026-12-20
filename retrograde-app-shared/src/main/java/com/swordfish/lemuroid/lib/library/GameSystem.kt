@@ -767,6 +767,54 @@ data class GameSystem(
                                         "pcsx_rearmed_frameskip",
                                         R.string.setting_pcsx_rearmed_frameskip,
                                     ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_enable",
+                                        R.string.setting_pcsx_rearmed_enhanced_resolution,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_no_main",
+                                        R.string.setting_pcsx_rearmed_enhanced_resolution_speedhack,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_neon_enhancement_tex_adj_v2",
+                                        R.string.setting_pcsx_rearmed_enhanced_resolution_texture,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_dithering",
+                                        R.string.setting_pcsx_rearmed_dithering,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_fractional_framerate",
+                                        R.string.setting_pcsx_rearmed_fractional_framerate,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_psxclock",
+                                        R.string.setting_pcsx_rearmed_psxclock,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_spu_interpolation",
+                                        R.string.setting_pcsx_rearmed_spu_interpolation,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_spu_reverb",
+                                        R.string.setting_pcsx_rearmed_spu_reverb,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_gpu_slow_llists",
+                                        R.string.setting_pcsx_rearmed_gpu_slow_llists,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_display_fps_v2",
+                                        R.string.setting_pcsx_rearmed_display_fps,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_cd_readahead",
+                                        R.string.setting_pcsx_rearmed_cd_readahead,
+                                    ),
+                                    ExposedSetting(
+                                        "pcsx_rearmed_rgb32_output",
+                                        R.string.setting_pcsx_rearmed_rgb32_output,
+                                    ),
                                 ),
                             exposedAdvancedSettings =
                                 listOf(
