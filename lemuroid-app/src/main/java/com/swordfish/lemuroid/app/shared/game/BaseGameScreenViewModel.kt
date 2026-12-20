@@ -2,6 +2,8 @@ package com.swordfish.lemuroid.app.shared.game
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.swordfish.lemuroid.app.shared.settings.FpsOverlaySettings
+import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,8 +40,11 @@ import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import gg.padkit.inputevents.InputEvent
 import gg.padkit.inputstate.InputState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -157,6 +162,26 @@ class BaseGameScreenViewModel(
     fun getSideEffects(): Flow<GameViewModelSideEffects.UiEffect> {
         return sideEffects.getUiEffects()
     }
+
+    fun getFpsFlow(): Flow<Int> = retroGameView.getFpsFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun getFpsOverlayEnabled(): Flow<Boolean> =
+        callbackFlow {
+            val preferences = SharedPreferencesHelper.getSharedPreferences(appContext)
+            val key = FpsOverlaySettings.preferenceKey(game.systemId, systemCoreConfig.coreID.name)
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { changedPreferences, changedKey ->
+                    if (changedKey == key) {
+                        trySend(changedPreferences?.getBoolean(key, false) ?: false)
+                    }
+                }
+
+            trySend(preferences.getBoolean(key, false))
+            preferences.registerOnSharedPreferenceChangeListener(listener)
+            awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+
 
     fun getTiltConfiguration(): Flow<TiltConfiguration> {
         return tilt.getTiltConfiguration()
