@@ -137,21 +137,11 @@ class LemuroidLibrary(
         startedAtMs: Long,
     ) {
         val updatedGames =
-            entries
-                .map { entry ->
-                    val path = entry.file.primaryFile.path.orEmpty()
-                    val isPs2Folder = path.lowercase().split('/').any { it == "ps2" || it == "playstation 2" || it == "playstation2" }
-                    val correctedSystemId =
-                        if (isPs2Folder && entry.game.systemId == SystemID.PSX.dbname) {
-                            SystemID.PS2.dbname
-                        } else {
-                            entry.game.systemId
-                        }
-                    entry.game.copy(
-                        systemId = correctedSystemId,
-                        lastIndexedAt = startedAtMs,
-                    )
-                }
+            entries.map { entry ->
+                // Do not infer a console from its parent folder. PS1 and PS2
+                // images are frequently stored together and share extensions.
+                entry.game.copy(lastIndexedAt = startedAtMs)
+            }
 
         updatedGames
             .forEach { Timber.d("Updating game: $it") }
@@ -302,19 +292,12 @@ class LemuroidLibrary(
         }
 
         val metadataSystem = GameSystem.findById(gameMetadata.system!!)
-        val normalizedPath = groupedStorageFile.primaryFile.path.orEmpty()
-            .replace('\\', '/')
-            .lowercase()
-        val isPs2Folder = normalizedPath.split('/').any { segment ->
-            segment == "ps2" || segment == "playstation 2" || segment == "playstation2"
-        }
-        // Metadata databases may classify shared .iso files as PSX. An explicit PS2
-        // directory is a stronger signal and must win for newly indexed games too.
-        val gameSystem = when {
-            storageFile.systemID == SystemID.PS2 -> GameSystem.findById(SystemID.PS2.dbname)
-            isPs2Folder -> GameSystem.findById(SystemID.PS2.dbname)
-            else -> metadataSystem
-        }
+        // Prefer the system identified from the disc contents (e.g. BOOT2
+        // for PS2). Metadata remains the fallback; folder names are not reliable
+        // because PS1 and PS2 libraries are often mixed.
+        val gameSystem = storageFile.systemID?.let { detected ->
+            GameSystem.findById(detected.dbname)
+        } ?: metadataSystem
 
         // If the databased matched a data file (as with bin/cue) we force link the primary filename
         val fileName =
