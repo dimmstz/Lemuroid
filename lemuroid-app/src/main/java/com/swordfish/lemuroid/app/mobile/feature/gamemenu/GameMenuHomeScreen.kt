@@ -155,7 +155,9 @@ fun GameMenuHomeScreen(
             )
         }
 
-        if (gameMenuRequest.advancedCoreOptions.isNotEmpty() || gameMenuRequest.coreOptions.isNotEmpty()) {
+        // Every libretro core gets a settings page, even when it exposes no
+        // native variables, because the shared FPS overlay lives there.
+        if (gameMenuRequest.coreConfig.coreID != CoreID.PCSX2) {
             LemuroidSettingsMenuLink(
                 title = { Text(text = stringResource(id = R.string.game_menu_settings)) },
                 icon = {
