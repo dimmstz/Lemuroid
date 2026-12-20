@@ -40,6 +40,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipFile
+import timber.log.Timber
 
 class LocalStorageProvider(
     private val context: Context,
@@ -121,7 +122,7 @@ class LocalStorageProvider(
             ZipFile(archive).use { zip ->
                 val entries = zip.entries().asSequence().filterNot { it.isDirectory }.toList()
                 val target = game.fileName.substringAfterLast('/').substringAfterLast('\\')
-                val filePattern = Regex("""(?im)^\\s*FILE\\s+["']?([^"']+?)["']?\\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
+                val filePattern = Regex("""(?im)^\s*FILE\s+["']?([^"']+?)["']?\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
                 val cueEntry = if (target.endsWith(".cue", true)) {
                     entries.firstOrNull { it.name.substringAfterLast('/').equals(target, true) }
                 } else {
