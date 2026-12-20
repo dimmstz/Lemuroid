@@ -143,7 +143,7 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         return GameMetadata(
             name = file.extensionlessName,
             romName = file.name,
-            thumbnail = computeCoverUrl(GameSystem.findById(file.systemID!!), file.extensionlessName),
+            thumbnail = computeCoverUrl(GameSystem.findById(file.systemID!!.dbname), file.extensionlessName),
             system = file.systemID!!.dbname,
             developer = null,
         )
