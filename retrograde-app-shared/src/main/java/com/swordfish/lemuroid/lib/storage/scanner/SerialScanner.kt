@@ -186,9 +186,12 @@ object SerialScanner {
                 // Only classify as PS1 when a valid PS1 serial is present;
                 // otherwise preserve a known folder hint or leave it unknown.
                 hasPlayStationVolumeSignature -> {
-                    val psxSerial = extractInfoForPSX(openedStream).serial
-                    openedStream.reset()
-                    if (psxSerial != null) SystemID.PSX else expectedSystem
+                    val hasPsxSerial =
+                        PSX_BASE_SERIALS.any { prefix ->
+                            Regex("""(?i)\\b${Regex.escape(prefix)}[-_]?\\d{3,}""")
+                                .containsMatchIn(headerText)
+                        }
+                    if (hasPsxSerial) SystemID.PSX else expectedSystem
                 }
 
                 else ->
