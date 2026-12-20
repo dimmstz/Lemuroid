@@ -5,6 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,7 +43,7 @@ internal fun EmuCoreXTouchControls(
     // Use the same layout constraints as ARMSX2's MobileGameScreen.
     CompositionLocalProvider(LocalLemuroidPadTheme provides padTheme) {
         PadKit(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout),
             onInputEvents = onInputEvents,
         ) {
             val padKitScope = this
@@ -98,7 +101,14 @@ internal class EmuCoreXVirtualInput(
                             // The menu control is a gesture, not a native PS2 pad button.
                         }
                     } else {
-                        dispatch(event.id, 0, event.pressed)
+                        // PadKit's PSX skin follows Android's face labels (A=circle,
+                        // B=cross); PCSX2's SDL-style mapping expects A=cross, B=circle.
+                        val pcsx2Button = when (event.id) {
+                            KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_BUTTON_B
+                            KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BUTTON_A
+                            else -> event.id
+                        }
+                        dispatch(pcsx2Button, 0, event.pressed)
                     }
                 }
                 is InputEvent.DiscreteDirection ->
@@ -120,8 +130,9 @@ internal class EmuCoreXVirtualInput(
 
     private fun updateDpad(x: Float, y: Float) {
         val next = buildSet {
-            if (y < -0.35f) add(KeyEvent.KEYCODE_DPAD_UP)
-            if (y > 0.35f) add(KeyEvent.KEYCODE_DPAD_DOWN)
+            // PadKit reports the vertical direction opposite to Android's DPAD convention.
+            if (y > 0.35f) add(KeyEvent.KEYCODE_DPAD_UP)
+            if (y < -0.35f) add(KeyEvent.KEYCODE_DPAD_DOWN)
             if (x < -0.35f) add(KeyEvent.KEYCODE_DPAD_LEFT)
             if (x > 0.35f) add(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
@@ -133,8 +144,9 @@ internal class EmuCoreXVirtualInput(
 
     private fun updateStick(id: Int, x: Float, y: Float) {
         val codes = when (id) {
-            1 -> intArrayOf(111, 113, 112, 110)
-            2 -> intArrayOf(121, 123, 122, 120)
+            // Reverse vertical half-axis assignment to match PCSX2's Y-up convention.
+            1 -> intArrayOf(111, 113, 110, 112)
+            2 -> intArrayOf(121, 123, 120, 122)
             else -> return
         }
         val nx = x.coerceIn(-1f, 1f)
