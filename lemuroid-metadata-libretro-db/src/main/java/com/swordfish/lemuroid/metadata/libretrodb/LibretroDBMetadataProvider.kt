@@ -32,14 +32,20 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         val metadata =
             runCatching {
                 // A PS2 directory is authoritative for shared extensions such as ISO.
-                findByPathAndSupportedExtension(storageFile)
-                    ?.takeIf { it.system == SystemID.PS2.dbname }
-                    ?: findByCRC(storageFile, db)
-                    ?: findBySerial(storageFile, db)
-                    ?: findByFilename(db, storageFile)
-                    ?: findByPathAndFilename(db, storageFile)
-                    ?: findByUniqueExtension(storageFile)
-                    ?: findByKnownSystem(storageFile)
+                // Use it as a system constraint, but still query the database for
+                // matching PS2 metadata so the game can receive its real box art.
+                val ps2PathHint =
+                    findByPathAndSupportedExtension(storageFile)
+                        ?.takeIf { it.system == SystemID.PS2.dbname }
+                val expectedSystem = ps2PathHint?.system ?: storageFile.systemID?.dbname
+
+                compatibleWithSystem(findByCRC(storageFile, db), expectedSystem)
+                    ?: compatibleWithSystem(findBySerial(storageFile, db), expectedSystem)
+                    ?: compatibleWithSystem(findByFilename(db, storageFile), expectedSystem)
+                    ?: compatibleWithSystem(findByPathAndFilename(db, storageFile), expectedSystem)
+                    ?: ps2PathHint
+                    ?: compatibleWithSystem(findByUniqueExtension(storageFile), expectedSystem)
+                    ?: compatibleWithSystem(findByKnownSystem(storageFile), expectedSystem)
                     ?: findByPathAndSupportedExtension(storageFile)
             }.getOrElse {
                 Timber.e("Error in retrieving $storageFile metadata: $it... Skipping.")
@@ -50,6 +56,11 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
 
         return metadata
     }
+
+    private fun compatibleWithSystem(
+        metadata: GameMetadata?,
+        expectedSystem: String?,
+    ): GameMetadata? = metadata?.takeIf { expectedSystem == null || it.system == expectedSystem }
 
     private fun convertToGameMetadata(rom: LibretroRom): GameMetadata {
         val system = GameSystem.findById(rom.system!!)
