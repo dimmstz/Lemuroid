@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.flow
 import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
 class LocalStorageProvider(
     private val context: Context,
@@ -113,12 +114,82 @@ class LocalStorageProvider(
         return cacheFile
     }
 
+    private fun extractPlayStationCueSet(archive: File, game: Game): List<File> {
+        if (!archive.isFile || !archive.name.endsWith(".zip", ignoreCase = true)) return emptyList()
+
+        return runCatching {
+            ZipFile(archive).use { zip ->
+                val entries = zip.entries().asSequence().filterNot { it.isDirectory }.toList()
+                val target = game.fileName.substringAfterLast('/').substringAfterLast('\\')
+                val filePattern = Regex("""(?im)^\\s*FILE\\s+["']?([^"']+?)["']?\\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
+                val cueEntry = if (target.endsWith(".cue", true)) {
+                    entries.firstOrNull { it.name.substringAfterLast('/').equals(target, true) }
+                } else {
+                    entries.firstOrNull { entry ->
+                        entry.name.endsWith(".cue", true) &&
+                            zip.getInputStream(entry).bufferedReader().use { reader ->
+                                filePattern.findAll(reader.readText()).any {
+                                    it.groupValues[1].trim().substringAfterLast('/').equals(target, true)
+                                }
+                            }
+                    }
+                } ?: return@use emptyList()
+
+                val cueText = zip.getInputStream(cueEntry).bufferedReader().use { it.readText() }
+                val references = filePattern.findAll(cueText).map { it.groupValues[1].trim() }.toList()
+                if (references.isEmpty()) return@use emptyList()
+
+                val trackEntries = references.map { reference ->
+                    entries.firstOrNull { it.name.equals(reference, true) }
+                        ?: entries.firstOrNull {
+                            it.name.substringAfterLast('/').equals(reference.substringAfterLast('/'), true)
+                        }
+                        ?: return@use emptyList()
+                }
+                val cacheDir = GameCacheUtils.getCacheDirectoryForGame(LOCAL_STORAGE_CACHE_SUBFOLDER, context, game)
+                cacheDir.mkdirs()
+                val cueName = cueEntry.name.substringAfterLast('/')
+                val cueOutput = File(cacheDir, cueName)
+                val trackOutputs = trackEntries.map { File(cacheDir, it.name.substringAfterLast('/')) }
+                val cached = cueOutput.isFile && cueOutput.length() > 0L &&
+                    trackOutputs.all { it.isFile && it.length() > 0L }
+                if (!cached) {
+                    val rewrittenCue = filePattern.replace(cueText) { match ->
+                        match.groupValues[0].replace(
+                            match.groupValues[1],
+                            match.groupValues[1].substringBeforeLast('/', match.groupValues[1]),
+                        )
+                    }
+                    cueOutput.writeText(rewrittenCue)
+                    trackEntries.zip(trackOutputs).forEach { (entry, output) ->
+                        zip.getInputStream(entry).use { input ->
+                            output.outputStream().use { outputStream -> input.copyTo(outputStream) }
+                        }
+                    }
+                }
+                Timber.i("PS1 archive extracted as CUE set: cue=${cueOutput.name}, tracks=${trackOutputs.size}")
+                listOf(cueOutput) + trackOutputs
+            }
+        }.onFailure { Timber.w(it, "Failed to extract PS1 CUE/BIN set from ZIP") }
+            .getOrDefault(emptyList())
+    }
+
     override fun getGameRomFiles(
         game: Game,
         dataFiles: List<DataFile>,
         allowVirtualFiles: Boolean,
     ): RomFiles {
-        return RomFiles.Standard(listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) })
+        val archivedCueSet = if (game.systemId.equals("psx", ignoreCase = true)) {
+            extractPlayStationCueSet(File(Uri.parse(game.fileUri).path), game)
+        } else {
+            emptyList()
+        }
+        val romFiles = if (archivedCueSet.isNotEmpty()) {
+            archivedCueSet
+        } else {
+            listOf(getGameRom(game)) + dataFiles.map { getDataFile(it) }
+        }
+        return RomFiles.Standard(romFiles)
     }
 
     override fun getInputStream(uri: Uri): InputStream {
