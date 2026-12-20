@@ -25,8 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sbro.emucorex.core.NativeApp
+import com.swordfish.lemuroid.R
+import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
+import com.swordfish.lemuroid.app.utils.android.settings.booleanPreferenceState
 
 internal object EmuCoreXSettings {
     private const val PREFS = "pcsx2_runtime_settings"
@@ -91,7 +95,7 @@ internal object EmuCoreXSettings {
 private data class PCSX2Choice(val label: String, val value: String)
 
 @Composable
-internal fun EmuCoreXSettingsScreen() {
+internal fun EmuCoreXSettingsScreen(fpsPreferenceKey: String) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pcsx2_runtime_settings", Context.MODE_PRIVATE) }
     var renderer by remember { mutableStateOf(prefs.getInt("renderer", 14).toString()) }
@@ -130,6 +134,12 @@ internal fun EmuCoreXSettingsScreen() {
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        SettingsSectionTitle(stringResource(R.string.game_menu_performance))
+        LemuroidSettingsSwitch(
+            state = booleanPreferenceState(fpsPreferenceKey, false),
+            title = { Text(stringResource(R.string.game_menu_fps_overlay)) },
+        )
+
         SettingsSectionTitle("Vídeo e gráficos")
         SettingsDropdown("Renderizador", renderer, listOf(
             PCSX2Choice("Vulkan", "14"), PCSX2Choice("OpenGL", "12"), PCSX2Choice("Software", "13"),
