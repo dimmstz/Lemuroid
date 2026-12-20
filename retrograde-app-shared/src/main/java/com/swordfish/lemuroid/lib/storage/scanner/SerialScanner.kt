@@ -150,7 +150,7 @@ object SerialScanner {
         inputStream.buffered(READ_BUFFER_SIZE).use {
             return when (FileUtils.extractExtension(fileName).lowercase()) {
                 "pbp" -> extractInfoForPBP(it)
-                "iso", "bin" -> standardExtractInfo(it, expectedSystem)
+                "iso", "bin" -> standardExtractInfo(it, expectedSystem, FileUtils.extractExtension(fileName).lowercase())
                 "3ds" -> extractInfoFor3DS(it)
                 else -> DiskInfo(null, null)
             }
@@ -160,13 +160,16 @@ object SerialScanner {
     private fun standardExtractInfo(
         openedStream: InputStream,
         expectedSystem: SystemID? = null,
+        fileExtension: String,
     ): DiskInfo {
-        // Never classify a disc as PS2 only because it lives in a folder named
-        // "PS2": PS1 and PS2 images share the PLAYSTATION volume signature.
-        // Inspect the disc contents first; SYSTEM.CNF's BOOT2 entry is the
-        // distinguishing PS2 marker.
+        // PS1 and PS2 share the PLAYSTATION volume label. Inspect SYSTEM.CNF
+        // for the BOOT2 directive before treating a disc as PS1.
         openedStream.mark(READ_BUFFER_SIZE)
         val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
+        openedStream.reset()
+        val hasBoot2InSystemCnf =
+            fileExtension == "iso" && containsPs2BootMarkerInIso(openedStream)
+        openedStream.reset()
 
         val headerText = String(header, Charsets.US_ASCII)
         // PS2 discs identify their executable with BOOT2 in SYSTEM.CNF.
@@ -180,7 +183,7 @@ object SerialScanner {
         val signatureSystem =
             when {
                 // BOOT2 is the decisive marker for a PlayStation 2 disc.
-                headerText.contains("BOOT2", ignoreCase = true) -> SystemID.PS2
+                headerText.contains("BOOT2", ignoreCase = true) || hasBoot2InSystemCnf -> SystemID.PS2
 
                 // The PLAYSTATION volume label is shared by PS1 and PS2.
                 // Only classify as PS1 when a valid PS1 serial is present;
@@ -229,6 +232,118 @@ object SerialScanner {
 
             else -> DiskInfo(null, null)
         }
+    }
+
+    /**
+     * Reads the ISO9660 primary volume descriptor and root SYSTEM.CNF entry.
+     * The PS1 and PS2 volume labels are identical; SYSTEM.CNF distinguishes PS2.
+     */
+    private fun containsPs2BootMarkerInIso(inputStream: InputStream): Boolean {
+        inputStream.mark(Int.MAX_VALUE)
+        return try {
+            val sectorSize = 2048
+            var primaryVolumeDescriptor: ByteArray? = null
+
+            for (sector in 16..31) {
+                if (!skipFully(inputStream, sectorSize.toLong())) break
+                val descriptor = readExact(inputStream, sectorSize) ?: break
+                val identifier = String(descriptor, 1, 5, Charsets.US_ASCII)
+                if (identifier == "CD001" && descriptor[0].toInt() == 1) {
+                    primaryVolumeDescriptor = descriptor
+                    break
+                }
+                if ((descriptor[0].toInt() and 0xFF) == 255) break
+            }
+
+            val pvd = primaryVolumeDescriptor ?: return false
+            val rootRecordOffset = 156
+            if ((pvd[rootRecordOffset].toInt() and 0xFF) < 34) return false
+
+            val rootExtent = readLittleEndianInt(pvd, rootRecordOffset + 2)
+            val rootLength = readLittleEndianInt(pvd, rootRecordOffset + 10)
+            if (rootExtent < 0 || rootLength <= 0 || rootLength > 8 * 1024 * 1024) return false
+
+            inputStream.reset()
+            if (!skipFully(inputStream, rootExtent.toLong() * sectorSize)) return false
+            val rootDirectory = readExact(inputStream, rootLength) ?: return false
+
+            var offset = 0
+            var systemCnfExtent: Int? = null
+            var systemCnfLength = 0
+            while (offset < rootDirectory.size) {
+                val recordLength = rootDirectory[offset].toInt() and 0xFF
+                if (recordLength == 0) {
+                    offset = ((offset / sectorSize) + 1) * sectorSize
+                    continue
+                }
+                if (offset + recordLength > rootDirectory.size || recordLength < 34) break
+
+                val identifierLength = rootDirectory[offset + 32].toInt() and 0xFF
+                if (identifierLength > 0 && offset + 33 + identifierLength <= rootDirectory.size) {
+                    val identifier =
+                        String(rootDirectory, offset + 33, identifierLength, Charsets.US_ASCII)
+                            .substringBefore(';')
+                    if (identifier.equals("SYSTEM.CNF", ignoreCase = true)) {
+                        systemCnfExtent = readLittleEndianInt(rootDirectory, offset + 2)
+                        systemCnfLength = readLittleEndianInt(rootDirectory, offset + 10)
+                        break
+                    }
+                }
+                offset += recordLength
+            }
+
+            val extent = systemCnfExtent ?: return false
+            if (extent < 0 || systemCnfLength <= 0 || systemCnfLength > 64 * 1024) return false
+
+            inputStream.reset()
+            if (!skipFully(inputStream, extent.toLong() * sectorSize)) return false
+            val systemCnf = readExact(inputStream, systemCnfLength) ?: return false
+            String(systemCnf, Charsets.US_ASCII).contains("BOOT2", ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { inputStream.reset() }
+        }
+    }
+
+    private fun readLittleEndianInt(
+        bytes: ByteArray,
+        offset: Int,
+    ): Int =
+        (bytes[offset].toInt() and 0xFF) or
+            ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+            ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+            ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+
+    private fun skipFully(
+        inputStream: InputStream,
+        byteCount: Long,
+    ): Boolean {
+        var remaining = byteCount
+        while (remaining > 0) {
+            val skipped = inputStream.skip(remaining)
+            if (skipped > 0) {
+                remaining -= skipped
+            } else {
+                if (inputStream.read() == -1) return false
+                remaining--
+            }
+        }
+        return true
+    }
+
+    private fun readExact(
+        inputStream: InputStream,
+        byteCount: Int,
+    ): ByteArray? {
+        val result = ByteArray(byteCount)
+        var offset = 0
+        while (offset < byteCount) {
+            val count = inputStream.read(result, offset, byteCount - offset)
+            if (count <= 0) return null
+            offset += count
+        }
+        return result
     }
 
     private fun extractInfoFor3DS(openedStream: InputStream): DiskInfo {
