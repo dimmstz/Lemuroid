@@ -98,7 +98,7 @@ class LemuroidLibrary(
         val entries = batch.map { fetchEntriesFromDatabase(it) }
 
         val existingEntries = entries.filterIsInstance<ScanEntry.GameFile>()
-        handleExistingEntries(existingEntries, startedAtMs)
+        handleExistingEntries(existingEntries, startedAtMs, provider)
 
         val newEntries =
             entries.filterIsInstance<ScanEntry.File>()
@@ -127,20 +127,35 @@ class LemuroidLibrary(
     private fun handleExistingEntries(
         entries: List<ScanEntry.GameFile>,
         startedAtMs: Long,
+        provider: StorageProvider,
     ) {
-        updateGames(entries, startedAtMs)
+        updateGames(entries, startedAtMs, provider)
         updateDataFiles(entries, startedAtMs)
     }
 
     private fun updateGames(
         entries: List<ScanEntry.GameFile>,
         startedAtMs: Long,
+        provider: StorageProvider,
     ) {
         val updatedGames =
             entries.map { entry ->
-                // Do not infer a console from its parent folder. PS1 and PS2
-                // images are frequently stored together and share extensions.
-                entry.game.copy(lastIndexedAt = startedAtMs)
+                // Re-read existing PlayStation images so entries indexed by the
+                // previous folder-based heuristic are corrected on the next scan.
+                // Only inspect PS1/PS2 rows to avoid reparsing every library item.
+                val detectedSystem =
+                    if (entry.game.systemId == SystemID.PSX.dbname ||
+                        entry.game.systemId == SystemID.PS2.dbname
+                    ) {
+                        safeStorageFile(provider, entry.file.primaryFile)?.systemID
+                    } else {
+                        null
+                    }
+
+                entry.game.copy(
+                    systemId = detectedSystem?.dbname ?: entry.game.systemId,
+                    lastIndexedAt = startedAtMs,
+                )
             }
 
         updatedGames
