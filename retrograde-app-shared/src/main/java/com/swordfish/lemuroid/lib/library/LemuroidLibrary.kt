@@ -98,7 +98,7 @@ class LemuroidLibrary(
         val entries = batch.map { fetchEntriesFromDatabase(it) }
 
         val existingEntries = entries.filterIsInstance<ScanEntry.GameFile>()
-        handleExistingEntries(existingEntries, startedAtMs, provider)
+        handleExistingEntries(existingEntries, startedAtMs, provider, gameMetadata)
 
         val newEntries =
             entries.filterIsInstance<ScanEntry.File>()
@@ -124,36 +124,60 @@ class LemuroidLibrary(
         }
     }
 
-    private fun handleExistingEntries(
+    private suspend fun handleExistingEntries(
         entries: List<ScanEntry.GameFile>,
         startedAtMs: Long,
         provider: StorageProvider,
+        metadataProvider: GameMetadataProvider,
     ) {
-        updateGames(entries, startedAtMs, provider)
+        updateGames(entries, startedAtMs, provider, metadataProvider)
         updateDataFiles(entries, startedAtMs)
     }
 
-    private fun updateGames(
+    private suspend fun updateGames(
         entries: List<ScanEntry.GameFile>,
         startedAtMs: Long,
         provider: StorageProvider,
+        metadataProvider: GameMetadataProvider,
     ) {
         val updatedGames =
             entries.map { entry ->
-                // Re-read existing PlayStation images so entries indexed by the
-                // previous folder-based heuristic are corrected on the next scan.
-                // Only inspect PS1/PS2 rows to avoid reparsing every library item.
-                val detectedSystem =
-                    if (entry.game.systemId == SystemID.PSX.dbname ||
+                val hasLegacyThumbnail =
+                    entry.game.coverFrontUrl?.startsWith(
+                        "http://thumbnails.libretro.com/",
+                        ignoreCase = true,
+                    ) == true
+                val isPlayStationEntry =
+                    entry.game.systemId == SystemID.PSX.dbname ||
                         entry.game.systemId == SystemID.PS2.dbname
-                    ) {
-                        safeStorageFile(provider, entry.file.primaryFile)?.systemID
+
+                // Re-read PlayStation entries to repair old system assignments,
+                // and refresh any cover URL that still points at the retired host.
+                val storageFile =
+                    if (isPlayStationEntry || hasLegacyThumbnail) {
+                        safeStorageFile(provider, entry.file.primaryFile)
                     } else {
                         null
                     }
+                val refreshedMetadata = storageFile?.let { metadataProvider.retrieveMetadata(it) }
+                val detectedSystem = storageFile?.systemID
+                val resolvedSystem =
+                    when {
+                        refreshedMetadata?.system == SystemID.PS2.dbname -> SystemID.PS2.dbname
+                        detectedSystem != null -> detectedSystem.dbname
+                        refreshedMetadata?.system != null -> refreshedMetadata.system
+                        else -> entry.game.systemId
+                    }
+                val refreshedCover =
+                    when {
+                        refreshedMetadata?.thumbnail != null -> refreshedMetadata.thumbnail
+                        hasLegacyThumbnail -> null
+                        else -> entry.game.coverFrontUrl
+                    }
 
                 entry.game.copy(
-                    systemId = detectedSystem?.dbname ?: entry.game.systemId,
+                    systemId = resolvedSystem,
+                    coverFrontUrl = refreshedCover,
                     lastIndexedAt = startedAtMs,
                 )
             }
