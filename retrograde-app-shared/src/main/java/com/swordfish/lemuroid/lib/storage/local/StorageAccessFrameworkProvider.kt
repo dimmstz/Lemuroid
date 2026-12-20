@@ -217,8 +217,8 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
             copyDocumentToCache(originalDocument.uri, archiveFile, originalDocument.length())
             ZipFile(archiveFile).use { zip ->
                 val entries = zip.entries().asSequence().filterNot { it.isDirectory }.toList()
-                val targetName = game.fileName.substringAfterLast('/').substringAfterLast('\\\\')
-                val filePattern = Regex("""(?im)^\\s*FILE\\s+["']?([^"']+?)["']?\\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
+                val targetName = game.fileName.substringAfterLast('/').substringAfterLast('\\')
+                val filePattern = Regex("""(?im)^\s*FILE\s+["']?([^"']+?)["']?\s+(?:BINARY|MOTOROLA|AIFF|WAVE)""")
                 val cueEntry =
                     if (targetName.endsWith(".cue", ignoreCase = true)) {
                         entries.firstOrNull { it.name.substringAfterLast('/').equals(targetName, ignoreCase = true) }
@@ -227,7 +227,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                             entry.name.endsWith(".cue", ignoreCase = true) &&
                                 zip.getInputStream(entry).bufferedReader().use { reader ->
                                     filePattern.findAll(reader.readText()).any { match ->
-                                        match.groupValues[1].trim().substringAfterLast('/').substringAfterLast('\\\\')
+                                        match.groupValues[1].trim().substringAfterLast('/').substringAfterLast('\\')
                                             .equals(targetName, ignoreCase = true)
                                     }
                                 }
@@ -241,8 +241,8 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 val trackEntries = references.map { reference ->
                     entries.firstOrNull { it.name.equals(reference, ignoreCase = true) }
                         ?: entries.firstOrNull {
-                            it.name.substringAfterLast('/').substringAfterLast('\\\\')
-                                .equals(reference.substringAfterLast('/').substringAfterLast('\\\\'), ignoreCase = true)
+                            it.name.substringAfterLast('/').substringAfterLast('\\')
+                                .equals(reference.substringAfterLast('/').substringAfterLast('\\'), ignoreCase = true)
                         }
                         ?: return@use emptyList()
                 }
@@ -252,7 +252,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 val trackOutputs = trackEntries.map { File(cacheDir, it.name.substringAfterLast('/')) }
                 val rewrittenCue = filePattern.replace(cueText) { match ->
                     val originalReference = match.groupValues[1].trim()
-                    match.value.replace(originalReference, originalReference.substringAfterLast('/').substringAfterLast('\\\\'))
+                    match.value.replace(originalReference, originalReference.substringAfterLast('/').substringAfterLast('\\'))
                 }
 
                 val outputs = listOf(cueOutput) + trackOutputs
@@ -269,7 +269,7 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                 }
 
                 val markerTemp = File(cacheDir, "${markerFile.name}.part")
-                markerTemp.writeText(outputs.joinToString("\\n") { it.name })
+                markerTemp.writeText(outputs.joinToString("\n") { it.name })
                 if (!markerTemp.renameTo(markerFile)) {
                     markerTemp.delete()
                     throw IOException("Unable to finalize cached PS1 CUE set")
