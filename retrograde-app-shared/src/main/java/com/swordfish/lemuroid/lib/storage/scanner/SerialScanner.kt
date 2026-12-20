@@ -161,27 +161,30 @@ object SerialScanner {
         openedStream: InputStream,
         expectedSystem: SystemID? = null,
     ): DiskInfo {
-        // A PS2 directory is a stronger classification hint than the shared
-        // PLAYSTATION signature used by both PS1 and PS2 media.
-        if (expectedSystem == SystemID.PS2) {
-            Timber.i("SystemID selected from explicit PS2 folder context")
-            return DiskInfo(null, SystemID.PS2)
-        }
+        // Never classify a disc as PS2 only because it lives in a folder named
+        // "PS2": PS1 and PS2 images share the PLAYSTATION volume signature.
+        // Inspect the disc contents first; SYSTEM.CNF's BOOT2 entry is the
+        // distinguishing PS2 marker.
         openedStream.mark(READ_BUFFER_SIZE)
         val header = readByteArray(openedStream, ByteArray(READ_BUFFER_SIZE))
 
         val headerText = String(header, Charsets.US_ASCII)
         // PS2 discs identify their executable with BOOT2 in SYSTEM.CNF.
-        val detectedSystem =
+        val signatureSystem =
             if (headerText.contains("BOOT2", ignoreCase = true)) {
                 SystemID.PS2
             } else {
                 MAGIC_NUMBERS
                     .firstOrNull {
-                        header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
+                        header.size >= it.offset + it.numbers.size &&
+                            header.copyOfRange(it.offset, it.offset + it.numbers.size).contentEquals(it.numbers)
                     }
                     ?.systemID
             }
+
+        // A real disc signature always wins. The folder hint is only a fallback
+        // for unusual PS2 images whose SYSTEM.CNF is not readable in this header.
+        val detectedSystem = signatureSystem ?: expectedSystem
 
         Timber.d("SystemID detected via disc signature: $detectedSystem")
 
