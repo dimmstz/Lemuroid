@@ -17,6 +17,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
+import com.swordfish.lemuroid.app.shared.settings.FpsOverlaySettings
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsSwitch
@@ -40,6 +41,20 @@ fun GameMenuCoreOptionsScreen(
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         CoreOptions(gameMenuRequest.game.systemId, allOptions, context)
+        LemuroidSettingsGroup(
+            title = { Text(text = stringResource(R.string.game_menu_performance)) },
+        ) {
+            LemuroidSettingsSwitch(
+                state = booleanPreferenceState(
+                    FpsOverlaySettings.preferenceKey(
+                        gameMenuRequest.game.systemId,
+                        gameMenuRequest.coreConfig.coreID.name,
+                    ),
+                    false,
+                ),
+                title = { Text(text = stringResource(R.string.game_menu_fps_overlay)) },
+            )
+        }
         ControllersOptions(gameMenuRequest, maxOf(1, connectedGamePads), context)
     }
 }
