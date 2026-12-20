@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
 import android.graphics.RectF
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.OpenInFull
@@ -32,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -75,6 +78,9 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
             viewModel.onScreenOrientationChanged(orientation)
         }
+
+        val fpsOverlayEnabled = viewModel.getFpsOverlayEnabled().collectAsState(false).value
+        val fpsValue = viewModel.getFpsFlow().collectAsState(0).value
 
         val controllerConfigState = viewModel.getTouchControllerConfig().collectAsState(null)
         val touchControlsVisibleState = viewModel.isTouchControllerVisible().collectAsState(false)
@@ -202,6 +208,21 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     }
                 }
             }
+        }
+
+        if (fpsOverlayEnabled) {
+            Text(
+                text = "$fpsValue FPS",
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.inverseOnSurface,
+                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+            )
         }
 
         val isLoading =
