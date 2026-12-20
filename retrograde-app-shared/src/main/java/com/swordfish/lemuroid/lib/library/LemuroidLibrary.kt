@@ -151,10 +151,15 @@ class LemuroidLibrary(
                     entry.game.systemId == SystemID.PSX.dbname ||
                         entry.game.systemId == SystemID.PS2.dbname
 
-                // Re-read PlayStation entries to repair old system assignments,
-                // and refresh any cover URL that still points at the retired host.
+                // Re-read PlayStation entries to repair old system assignments.
+                // Also refresh every missing/retired thumbnail so systems that were
+                // previously indexed without artwork can recover covers on rescan.
+                val needsMetadataRefresh =
+                    isPlayStationEntry ||
+                        hasLegacyThumbnail ||
+                        entry.game.coverFrontUrl.isNullOrBlank()
                 val storageFile =
-                    if (isPlayStationEntry || hasLegacyThumbnail) {
+                    if (needsMetadataRefresh) {
                         safeStorageFile(provider, entry.file.primaryFile)
                     } else {
                         null
