@@ -183,7 +183,7 @@ object SerialScanner {
         val signatureSystem =
             when {
                 // BOOT2 is the decisive marker for a PlayStation 2 disc.
-                headerText.contains("BOOT2", ignoreCase = true) || hasBoot2InSystemCnf -> SystemID.PS2
+                hasBoot2InSystemCnf -> SystemID.PS2
 
                 // The PLAYSTATION volume label is shared by PS1 and PS2.
                 // Only classify as PS1 when a valid PS1 serial is present;
