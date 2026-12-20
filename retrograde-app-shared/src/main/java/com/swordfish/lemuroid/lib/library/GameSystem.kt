@@ -804,10 +804,6 @@ data class GameSystem(
                                         R.string.setting_pcsx_rearmed_gpu_slow_llists,
                                     ),
                                     ExposedSetting(
-                                        "pcsx_rearmed_display_fps_v2",
-                                        R.string.setting_pcsx_rearmed_display_fps,
-                                    ),
-                                    ExposedSetting(
                                         "pcsx_rearmed_cd_readahead",
                                         R.string.setting_pcsx_rearmed_cd_readahead,
                                     ),
@@ -871,7 +867,6 @@ data class GameSystem(
                                     ExposedSetting("armsx2_fxaa", R.string.setting_armsx2_fxaa),
                                     ExposedSetting("armsx2_anisotropic_filtering", R.string.setting_armsx2_anisotropic_filtering),
                                     ExposedSetting("armsx2_dithering", R.string.setting_armsx2_dithering),
-                                    ExposedSetting("armsx2_show_fps", R.string.setting_armsx2_show_fps),
                                 ),
                             exposedAdvancedSettings =
                                 listOf(
@@ -904,7 +899,7 @@ data class GameSystem(
                                     CoreVariable("armsx2_fxaa", "disabled"),
                                     CoreVariable("armsx2_anisotropic_filtering", "0"),
                                     CoreVariable("armsx2_dithering", "Off"),
-                                    CoreVariable("armsx2_show_fps", "enabled"),
+                                    CoreVariable("armsx2_show_fps", "disabled"),
                                 ),
                             requiredBIOSFiles = listOf("pcsx2/bios", "pcsx2/resources"),
                             supportsLibretroVFS = true,
