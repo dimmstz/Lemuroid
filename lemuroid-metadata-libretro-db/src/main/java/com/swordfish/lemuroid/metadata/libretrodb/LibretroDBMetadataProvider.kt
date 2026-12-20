@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.metadata.libretrodb
 
+import android.net.Uri
 import com.swordfish.lemuroid.common.kotlin.filterNullable
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemID
@@ -191,7 +192,10 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
         val imageType = "Named_Boxarts"
 
         val thumbGameName = name.replace(THUMB_REPLACE, "_")
+        val thumbnailRepository = systemName.replace(" ", "_")
 
-        return "http://thumbnails.libretro.com/$systemName/$imageType/$thumbGameName.png"
+        // The legacy thumbnails.libretro.com host is currently unavailable.
+        // Each system's maintained artwork is mirrored in its own GitHub repo.
+        return "https://raw.githubusercontent.com/libretro-thumbnails/$thumbnailRepository/master/$imageType/${Uri.encode(thumbGameName)}.png"
     }
 }
