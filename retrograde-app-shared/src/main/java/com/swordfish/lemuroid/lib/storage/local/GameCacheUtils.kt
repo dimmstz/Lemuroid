@@ -31,6 +31,12 @@ object GameCacheUtils {
         } ?: File(cacheDirs.first(), game.fileName)
     }
 
+    fun getCacheDirectoryForGame(
+        folderName: String,
+        context: Context,
+        game: Game,
+    ): File = getCacheDirsForGame(folderName, game, context).first()
+
     private fun getCacheDirsForGame(
         folderName: String,
         game: Game,
