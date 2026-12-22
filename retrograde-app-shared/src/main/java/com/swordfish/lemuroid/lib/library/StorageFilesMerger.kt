@@ -20,11 +20,51 @@ object StorageFilesMerger {
 
         mergeBinCueFiles(allFiles, storageProvider)
         removeInvalidBinCuePairs(allFiles, storageProvider)
+        mergeCompanionSbiFiles(allFiles)
         mergeM3UPlaylists(allFiles, storageProvider)
         removeInvalidM3UPlaylists(allFiles, storageProvider)
 
         return allFiles.map { GroupedStorageFiles(it.key, it.value) }
     }
+
+    /**
+     * Attach a LibCrypt SBI companion to its disc descriptor before the game
+     * files are handed to Libretro. Without this association, the SBI remains
+     * an independent library item and PCSX-ReARMed cannot read it with the game.
+     */
+    private fun mergeCompanionSbiFiles(
+        allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
+    ) {
+        val sbiFiles =
+            allFiles.keys
+                .filter { it.extension.equals("sbi", ignoreCase = true) }
+                .toList()
+
+        sbiFiles.forEach { sbiFile ->
+            val targetStem = sbiFile.extensionlessName
+            val parentEntry =
+                allFiles.keys
+                    .filter { !it.extension.equals("sbi", ignoreCase = true) }
+                    .filter { it.extensionlessName.equals(targetStem, ignoreCase = true) }
+                    .minByOrNull { primaryPriority(it.extension) }
+
+            if (parentEntry != null) {
+                allFiles[parentEntry] = allFiles[parentEntry].orEmpty() + sbiFile
+            }
+            allFiles.remove(sbiFile)
+        }
+    }
+
+    private fun primaryPriority(extension: String): Int =
+        when (extension.lowercase(Locale.ROOT)) {
+            "m3u" -> 0
+            "cue" -> 1
+            "chd" -> 2
+            "pbp" -> 3
+            "iso" -> 4
+            "bin", "img" -> 5
+            else -> 6
+        }
 
     private fun removeInvalidM3UPlaylists(
         allFiles: MutableMap<BaseStorageFile, List<BaseStorageFile>>,
